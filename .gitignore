@@ -2,9 +2,7 @@ node_modules/
 dist/
 .astro/
 
-# Excel 临时锁文件
+# 数据源与 Excel 临时锁文件：只在本机保留，禁止提交
+Clan.xlsx
 ~$*
 .DS_Store
-
-# 由 Clan.xlsx 构建生成，禁止提交
-src/data/clan.generated.json
