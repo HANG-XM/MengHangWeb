@@ -9,6 +9,7 @@
     "dev": "astro dev",
     "prebuild": "npm run data:build",
     "build": "astro build",
+    "build:ci": "astro build",
     "preview": "astro preview",
     "check": "npm run data:build && astro check"
   },

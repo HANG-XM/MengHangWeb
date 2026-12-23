@@ -1,7 +1,8 @@
----
+﻿---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import TrendChart from '../components/TrendChart.astro';
 import { siteConfig } from '../data/site.config';
+import { withBase } from '../lib/url';
 import {
   cardKinds,
   currentLeaders,
@@ -54,13 +55,13 @@ const cardNote = cardKinds[0]?.note ?? '总计按源表合计行展示';
           每一期排名、每一次奖励、每一段任职，都按原始记录归档。数字会变，档案留下。
         </p>
         <div class="hero-actions reveal" style="--d:0.18s">
-          <a class="btn btn-primary" href="/rankings">
+          <a class="btn btn-primary" href={withBase('/rankings')}>
             查看排名档案
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" aria-hidden="true">
               <path d="M4 12h15M13 6l6 6-6 6"></path>
             </svg>
           </a>
-          <a class="btn btn-ghost" href="/rewards">活跃奖励</a>
+          <a class="btn btn-ghost" href={withBase('/rewards')}>活跃奖励</a>
         </div>
         <p class="hero-note mono reveal" style="--d:0.24s">成员 ID 已脱敏 · 按期归档 · 无外部数据请求</p>
       </section>
@@ -111,7 +112,7 @@ const cardNote = cardKinds[0]?.note ?? '总计按源表合计行展示';
       <section class="tile t-monthly">
         <div class="tile-head">
           <span class="tile-label">最新月榜</span>
-          <a class="link-arrow" href="/rankings">月榜 →</a>
+          <a class="link-arrow" href={withBase('/rankings')}>月榜 →</a>
         </div>
         <p class="tile-value">
           {latestMonthly ? rankText(latestMonthly) : '—'}<span class="tile-unit">名</span>
@@ -126,7 +127,7 @@ const cardNote = cardKinds[0]?.note ?? '总计按源表合计行展示';
       <section class="tile t-deputy">
         <div class="tile-head">
           <span class="tile-label">在任副组长</span>
-          <a class="link-arrow" href="/leaders">历任 →</a>
+          <a class="link-arrow" href={withBase('/leaders')}>历任 →</a>
         </div>
         <p class="tile-value">{num(currentLeaders.length)}<span class="tile-unit">人</span></p>
         {
@@ -149,7 +150,7 @@ const cardNote = cardKinds[0]?.note ?? '总计按源表合计行展示';
       <section class="tile t-rewards">
         <div class="tile-head">
           <span class="tile-label">最近活跃奖励</span>
-          <a class="link-arrow" href="/rewards">全部 →</a>
+          <a class="link-arrow" href={withBase('/rewards')}>全部 →</a>
         </div>
         <p class="tile-value">
           {latestRewardGroup ? num(latestRewardGroup.members.length) : '—'}<span class="tile-unit">人</span>
@@ -171,7 +172,7 @@ const cardNote = cardKinds[0]?.note ?? '总计按源表合计行展示';
       <section class="tile t-trend">
         <div class="tile-head">
           <span class="tile-label">周排名趋势 · 近 {trend.length} 期</span>
-          <a class="link-arrow" href="/rankings">完整档案 →</a>
+          <a class="link-arrow" href={withBase('/rankings')}>完整档案 →</a>
         </div>
         <TrendChart
           points={trendPoints}
@@ -184,7 +185,7 @@ const cardNote = cardKinds[0]?.note ?? '总计按源表合计行展示';
       <section class="tile t-cards">
         <div class="tile-head">
           <span class="tile-label">道具卡总计</span>
-          <a class="link-arrow" href="/cards">逐级 →</a>
+          <a class="link-arrow" href={withBase('/cards')}>逐级 →</a>
         </div>
         <table class="mini-table">
           <caption class="sr-only">三种道具卡的升级消耗总计</caption>

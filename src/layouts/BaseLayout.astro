@@ -3,6 +3,7 @@ import '../styles/global.css';
 import SiteRail from '../components/SiteRail.astro';
 import SiteFooter from '../components/SiteFooter.astro';
 import { siteConfig } from '../data/site.config';
+import { withBase } from '../lib/url';
 
 interface Props {
   title: string;
@@ -24,7 +25,7 @@ const canonical = siteConfig.siteUrl ? new URL(Astro.url.pathname, siteConfig.si
     <meta name="description" content={description} />
     <meta name="color-scheme" content="dark light" />
     <meta name="theme-color" content="#070B14" />
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href={withBase('/favicon.svg')} type="image/svg+xml" />
     {noindex ? <meta name="robots" content="noindex, nofollow" /> : <meta name="robots" content="index, follow" />}
     {canonical && <link rel="canonical" href={canonical} />}
     {canonical && <meta property="og:url" content={canonical} />}

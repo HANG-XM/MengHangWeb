@@ -9,7 +9,7 @@ export const siteConfig = {
   description:
     '梦杭家族荣誉年鉴：按期归档的周排名、月排名、活跃奖励、副组长任职与道具卡升级数据。',
   sourceFile: 'Clan.xlsx',
-  siteUrl: '',
+  siteUrl: 'https://hang-xm.github.io',
 };
 
 export interface NavItem {

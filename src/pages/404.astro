@@ -1,5 +1,6 @@
----
+﻿---
 import BaseLayout from '../layouts/BaseLayout.astro';
+import { withBase } from '../lib/url';
 ---
 
 <BaseLayout title="页面未找到" description="请求的页面不存在，可返回首页或查看排名档案。" noindex>
@@ -19,9 +20,9 @@ import BaseLayout from '../layouts/BaseLayout.astro';
           档案按周、按月归档，每一条记录都有明确的期次。若你确信链接无误，可能是该期记录尚未归档。
         </p>
         <div class="row-12">
-          <a class="btn btn-primary" href="/">返回首页</a>
-          <a class="btn btn-ghost" href="/rankings">排名档案</a>
-          <a class="btn btn-ghost" href="/rewards">活跃奖励</a>
+          <a class="btn btn-primary" href={withBase('/')}>返回首页</a>
+          <a class="btn btn-ghost" href={withBase('/rankings')}>排名档案</a>
+          <a class="btn btn-ghost" href={withBase('/rewards')}>活跃奖励</a>
         </div>
       </div>
     </div>

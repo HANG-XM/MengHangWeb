@@ -1,15 +1,19 @@
 ---
 import { navItems } from '../data/site.config';
 import { latestMonthly, latestWeekly, weekText, weeklyRangeLabel } from '../lib/clan';
+import { withBase } from '../lib/url';
 import ThemeToggle from './ThemeToggle.astro';
 
 const pathname = Astro.url.pathname.replace(/\/+$/, '') || '/';
-const isActive = (href: string) => (href === '/' ? pathname === '/' : pathname === href);
+const isActive = (href: string) => {
+  const target = withBase(href).replace(/\/+$/, '') || '/';
+  return pathname === target;
+};
 ---
 
 <aside class="rail">
   <div class="rail-brand">
-    <a class="brand" href="/" aria-label="梦杭家族 · 返回首页">
+    <a class="brand" href={withBase('/')} aria-label="梦杭家族 · 返回首页">
       <span class="brand-tick" aria-hidden="true"></span>
       <span class="brand-name">梦杭家族</span>
     </a>
@@ -21,7 +25,7 @@ const isActive = (href: string) => (href === '/' ? pathname === '/' : pathname =
       {
         navItems.map((item, index) => (
           <li>
-            <a class="nav-item" href={item.href} aria-current={isActive(item.href) ? 'page' : undefined}>
+            <a class="nav-item" href={withBase(item.href)} aria-current={isActive(item.href) ? 'page' : undefined}>
               <span class="nav-idx" aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
               <span class="nav-label">{item.label}</span>
               <span class="nav-en" aria-hidden="true">{item.en}</span>
