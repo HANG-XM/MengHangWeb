@@ -1,0 +1,418 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import TrendChart from '../components/TrendChart.astro';
+import {
+  clan,
+  latestWeekly,
+  monthlyTrend,
+  rankText,
+  rewardText,
+  weeklyFilters,
+  weeklyRangeLabel,
+  weeklyTrend,
+} from '../lib/clan';
+
+const PAGE_SIZE = 12;
+
+const weekly = clan.weekly;
+const monthly = clan.monthly;
+const filters = weeklyFilters();
+
+const weeklyChart = weeklyTrend(12);
+const weeklyPoints = weeklyChart.map((item) => ({
+  label: `${item.week}周`,
+  value: item.rank as number,
+  title: `${item.season} 第${item.week}周 · 名次 ${item.rank}`,
+}));
+
+const monthlyChart = monthlyTrend();
+const monthlyPoints = monthlyChart.map((item) => ({
+  label: `${item.year}/${item.month}`,
+  value: item.rank as number,
+  title: `${item.year}年${item.monthLabel} · 名次 ${item.rank}`,
+}));
+
+const chartValues = (list: { rank: number | null }[]) =>
+  list.map((item) => item.rank).filter((value): value is number => typeof value === 'number');
+
+const weeklyRange = chartValues(weeklyChart);
+const monthlyRangeValues = chartValues(monthlyChart);
+---
+
+<BaseLayout
+  title="家族排名档案"
+  description="梦杭家族周排名与月排名完整档案：按结束日期与年月倒序，含名次、类型与奖励，趋势图纵轴已反转。"
+>
+  <header class="page-head">
+    <div class="page">
+      <p class="kicker">Rankings</p>
+      <h1 class="page-title">家族排名档案</h1>
+      <p class="page-lede">
+        名次数值越小越靠前。周排名按当周结束日期倒序，月排名按年份与月份倒序；重复周号与原始日期均按源表保留。
+      </p>
+      <p class="page-meta">
+        <span>周排名 {weekly.length} 条</span>
+        <span>月排名 {monthly.length} 条</span>
+        <span>最新 {latestWeekly ? `${latestWeekly.season} ${latestWeekly.weekLabel}` : '暂无'}</span>
+      </p>
+    </div>
+  </header>
+
+  <div class="page">
+    <section aria-labelledby="weekly-title">
+      <div class="sec-head">
+        <span class="sec-index">01</span>
+        <h2 class="sec-title" id="weekly-title">周排名</h2>
+        <span class="sec-note">按结束日期倒序 · 共 {weekly.length} 条</span>
+        <a class="sec-link" href="#monthly">跳到月排名 ↓</a>
+      </div>
+
+      <div class="plot-block">
+        <p class="block-head">
+          名次走势
+          <span class="mono">Y 轴反转 · 越靠上名次越好</span>
+        </p>
+        <TrendChart
+          points={weeklyPoints}
+          caption={`最近 ${weeklyChart.length} 期有效记录 · 越靠上名次越好 · 完整数据见下表`}
+          ariaLabel={`周排名趋势折线图，共 ${weeklyChart.length} 期，名次由 ${weeklyRange.length ? Math.max(...weeklyRange) : '—'} 到 ${weeklyRange.length ? Math.min(...weeklyRange) : '—'}，纵轴越靠上名次越好。`}
+        />
+      </div>
+
+      <div class="filterbar">
+        <div class="chips" role="group" aria-label="按赛季筛选周排名">
+          <button type="button" class="chip" data-filter="all" aria-pressed="true">全部</button>
+          {
+            filters.map((item) => (
+              <button type="button" class="chip" data-filter={item.value} aria-pressed="false">
+                {item.label}
+              </button>
+            ))
+          }
+        </div>
+        <p class="filter-count" data-count>
+          共 {weekly.length} 条记录 · 已显示 {Math.min(PAGE_SIZE, weekly.length)} 条
+        </p>
+      </div>
+
+      <noscript>
+        <style>
+          [data-page-row][hidden] {
+            display: table-row !important;
+          }
+
+          [data-more],
+          [data-count] {
+            display: none !important;
+          }
+        </style>
+      </noscript>
+
+      <div class="table-scroll">
+        <table class="sheet-table rank-table">
+          <caption>周排名 · 按结束日期倒序，名次数值越小越靠前</caption>
+          <thead>
+            <tr>
+              <th scope="col">赛季 / 年份</th>
+              <th scope="col">日期范围</th>
+              <th scope="col">周次</th>
+              <th scope="col" class="col-rank">名次</th>
+              <th scope="col">类型</th>
+              <th scope="col">奖励</th>
+            </tr>
+          </thead>
+          <tbody>
+            {
+              weekly.map((item, index) => (
+                <tr
+                  data-season={item.season}
+                  data-page-row
+                  hidden={index >= PAGE_SIZE}
+                  class:list={[{ 'is-latest': index === 0 }]}
+                >
+                  <td>
+                    <span class="season-cell">
+                      <span class="season-main">
+                        {item.year ?? '待核对'}
+                        {item.half && <span class="season-half">{item.half}</span>}
+                      </span>
+                      {index === 0 && <span class="tag tag-latest">最新</span>}
+                    </span>
+                  </td>
+                  <td class="mono" title={item.dateRange}>{weeklyRangeLabel(item)}</td>
+                  <td class="mono">{item.week === null ? item.weekLabel || '待核对' : `第${item.week}周`}</td>
+                  <td class="col-rank">
+                    <span class:list={['rank-num', { 'is-top': index === 0 }]}>{rankText(item)}</span>
+                  </td>
+                  <td class="cell-muted">{item.type ?? '待核对'}</td>
+                  <td>
+                    <span class="reward-cell">{rewardText(item)}</span>
+                    {item.needsReview && <span class="tag tag-review">待核对</span>}
+                  </td>
+                </tr>
+              ))
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <div class="table-footband">
+        <button type="button" class="more-btn" data-more>显示更多记录</button>
+        <p class="mono foot-note">每页 {PAGE_SIZE} 条 · 未启用脚本时展示全部</p>
+      </div>
+    </section>
+
+    <section class="sec" id="monthly" aria-labelledby="monthly-title">
+      <div class="sec-head">
+        <span class="sec-index">02</span>
+        <h2 class="sec-title" id="monthly-title">月排名</h2>
+        <span class="sec-note">按年份与月份倒序 · 共 {monthly.length} 条</span>
+        <a class="sec-link" href="#">回到顶部 ↑</a>
+      </div>
+
+      <div class="plot-block">
+        <p class="block-head">
+          名次走势
+          <span class="mono">全部有效月份 · Y 轴反转</span>
+        </p>
+        <TrendChart
+          points={monthlyPoints}
+          caption={`共 ${monthlyChart.length} 个有效月份 · 越靠上名次越好 · 完整数据见下表`}
+          ariaLabel={`月排名趋势折线图，共 ${monthlyChart.length} 个月份，名次由 ${monthlyRangeValues.length ? Math.max(...monthlyRangeValues) : '—'} 到 ${monthlyRangeValues.length ? Math.min(...monthlyRangeValues) : '—'}，纵轴越靠上名次越好。`}
+        />
+      </div>
+
+      <div class="table-scroll">
+        <table class="sheet-table rank-table is-monthly">
+          <caption>月排名 · 按年份与月份倒序，名次数值越小越靠前</caption>
+          <thead>
+            <tr>
+              <th scope="col">年份</th>
+              <th scope="col">月份</th>
+              <th scope="col" class="col-rank">名次</th>
+              <th scope="col">类型</th>
+              <th scope="col">奖励</th>
+            </tr>
+          </thead>
+          <tbody>
+            {
+              monthly.map((item, index) => (
+                <tr class:list={[{ 'is-latest': index === 0 }]}>
+                  <td class="mono">
+                    {item.year ?? '待核对'}
+                    {index === 0 && <span class="tag tag-latest">最新</span>}
+                  </td>
+                  <td class="mono">{item.monthLabel || '待核对'}</td>
+                  <td class="col-rank">
+                    <span class:list={['rank-num', { 'is-top': index === 0 }]}>{rankText(item)}</span>
+                  </td>
+                  <td class="cell-muted">{item.type ?? '待核对'}</td>
+                  <td>
+                    <span class="reward-cell">{rewardText(item)}</span>
+                    {item.needsReview && <span class="tag tag-review">待核对</span>}
+                  </td>
+                </tr>
+              ))
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+</BaseLayout>
+
+<style>
+  .plot-block {
+    padding-block: 14px 20px;
+  }
+
+  .block-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px 16px;
+    margin-bottom: 6px;
+    font-size: 0.78rem;
+    letter-spacing: 0.08em;
+    color: var(--text);
+  }
+
+  .block-head .mono {
+    font-size: 0.62rem;
+    color: var(--text-faint);
+    letter-spacing: 0.1em;
+  }
+
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+  }
+
+  .chip {
+    border: 0;
+    background: transparent;
+    color: var(--text-faint);
+    padding: 2px 0 5px;
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.06em;
+    cursor: pointer;
+    border-bottom: 1px solid transparent;
+  }
+
+  .chip:hover {
+    color: var(--text);
+  }
+
+  .chip[aria-pressed="true"] {
+    color: var(--gold-text);
+    border-bottom-color: var(--gold);
+  }
+
+  .filterbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px 20px;
+    padding-block: 14px;
+    border-top: 1px solid var(--border-soft);
+    border-bottom: 1px solid var(--border-soft);
+  }
+
+  .filter-count {
+    font-family: var(--font-mono);
+    font-size: 0.64rem;
+    letter-spacing: 0.08em;
+    color: var(--text-faint);
+  }
+
+  .rank-table {
+    min-width: 680px;
+  }
+
+  .rank-table.is-monthly {
+    min-width: 520px;
+  }
+
+  .season-main {
+    font-size: 0.92rem;
+  }
+
+  .sheet-table td .tag {
+    margin-top: 2px;
+  }
+
+  .reward-cell + .tag {
+    margin-left: 8px;
+  }
+
+  .table-footband {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 18px;
+    padding-block: 14px;
+    border-top: 1px solid var(--border);
+  }
+
+  .more-btn {
+    display: inline-flex;
+    align-items: center;
+    border: 0;
+    background: transparent;
+    padding: 0;
+    color: var(--gold-text);
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    letter-spacing: 0.1em;
+    cursor: pointer;
+  }
+
+  .more-btn::before {
+    content: "＋";
+    margin-right: 6px;
+    font-size: 0.78rem;
+  }
+
+  .more-btn:hover {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+
+  .foot-note {
+    font-size: 0.62rem;
+    letter-spacing: 0.08em;
+    color: var(--text-faint);
+  }
+
+  section[id] {
+    scroll-margin-top: 78px;
+  }
+
+  @media (max-width: 1024px) {
+    section[id] {
+      scroll-margin-top: 72px;
+    }
+  }
+</style>
+
+<script>
+  const PAGE_SIZE = 12;
+
+  const weeklyPanel = document.getElementById('weekly-title')?.closest('section');
+
+  if (weeklyPanel) {
+    const rows = Array.from(weeklyPanel.querySelectorAll<HTMLTableRowElement>('[data-page-row]'));
+    const chips = Array.from(weeklyPanel.querySelectorAll<HTMLButtonElement>('[data-filter]'));
+    const moreButton = weeklyPanel.querySelector<HTMLButtonElement>('[data-more]');
+    const countLabel = weeklyPanel.querySelector<HTMLElement>('[data-count]');
+
+    let activeFilter = 'all';
+    let visibleCount = PAGE_SIZE;
+
+    const render = () => {
+      const filtered = rows.filter(
+        (row) => activeFilter === 'all' || row.dataset.season === activeFilter,
+      );
+      let shown = 0;
+      rows.forEach((row) => {
+        row.hidden = true;
+      });
+      filtered.forEach((row) => {
+        if (shown < visibleCount) {
+          row.hidden = false;
+          shown += 1;
+        }
+      });
+
+      const remaining = filtered.length - shown;
+      if (moreButton) {
+        moreButton.hidden = remaining <= 0;
+        moreButton.textContent =
+          remaining > 0 ? `显示更多记录（剩余 ${remaining} 条）` : '已显示全部记录';
+      }
+      if (countLabel) {
+        countLabel.textContent = `共 ${filtered.length} 条记录 · 已显示 ${shown} 条`;
+      }
+    };
+
+    chips.forEach((chip) => {
+      chip.addEventListener('click', () => {
+        activeFilter = chip.dataset.filter ?? 'all';
+        visibleCount = PAGE_SIZE;
+        chips.forEach((item) => item.setAttribute('aria-pressed', String(item === chip)));
+        render();
+      });
+    });
+
+    moreButton?.addEventListener('click', () => {
+      visibleCount += PAGE_SIZE;
+      render();
+    });
+
+    render();
+  }
+</script>

@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /404
+
+# 配置 site.config.ts 的 siteUrl 后，构建会自动生成 /sitemap.xml

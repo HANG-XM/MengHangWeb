@@ -1,0 +1,229 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { clan, groupTitle, latestRewardGroup, num, weekText } from '../lib/clan';
+
+const groups = clan.rewardGroups;
+const totalMembers = groups.reduce((sum, group) => sum + group.members.length, 0);
+---
+
+<BaseLayout
+  title="活跃奖励"
+  description="梦杭家族活跃奖励记录：按年份与周号分组，含每位成员的脱敏 ID 与奖励内容，最新一期置顶。"
+>
+  <header class="page-head">
+    <div class="page">
+      <p class="kicker">Rewards</p>
+      <h1 class="page-title">活跃奖励</h1>
+      <p class="page-lede">
+        按「年份 + 周号」分组，同一成员在不同周出现时分别记录，不做合并。期次并列展示，最新一期在前。
+      </p>
+      <p class="page-meta">
+        <span>{num(groups.length)} 个期次</span>
+        <span>{num(totalMembers)} 人次</span>
+        <span>最新 {latestRewardGroup ? `${latestRewardGroup.year}年 ${weekText(latestRewardGroup)}` : '—'}</span>
+      </p>
+    </div>
+  </header>
+
+  <div class="page">
+    <div class="sec-head">
+      <span class="sec-index">01</span>
+      <h2 class="sec-title">奖励名单</h2>
+      <span class="sec-note">成员 ID 已脱敏展示</span>
+    </div>
+
+    {
+      groups.length > 0 ? (
+        <div class="lineup">
+          {groups.map((group, index) => (
+            <section
+              class:list={['group', { 'is-latest': index === 0 }]}
+              aria-label={groupTitle(group)}
+            >
+              <div class="group-head">
+                <p class="group-week">
+                  <span class="group-week-num">{group.week ?? '—'}</span>
+                  <span class="group-week-unit">周</span>
+                </p>
+                <div class="group-meta">
+                  <span class="mono">{group.year ?? '待核对'} 年</span>
+                  <span class="mono">{group.members.length} 人</span>
+                </div>
+                {index === 0 && <span class="tag tag-latest">最新</span>}
+                {group.needsReview && <span class="tag tag-review">待核对</span>}
+              </div>
+
+              {group.members.length > 0 ? (
+                <ol class="roster">
+                  {group.members.map((member, memberIndex) => (
+                    <li class="roster-row">
+                      <span class="r-index mono">{String(memberIndex + 1).padStart(2, '0')}</span>
+                      <span class="r-main">
+                        <span class="r-name">
+                          {member.name}
+                          {member.needsReview && <span class="tag tag-review">待核对</span>}
+                        </span>
+                        <span class="r-id mono">{member.idMasked ?? '待核对'}</span>
+                      </span>
+                      <span class="r-reward">{member.reward ?? '待核对'}</span>
+                    </li>
+                  ))}
+                </ol>
+              ) : (
+                <p class="empty-state">该期暂无成员记录。</p>
+              )}
+            </section>
+          ))}
+        </div>
+      ) : (
+        <p class="empty-state">暂无活跃奖励记录。</p>
+      )
+    }
+
+    <p class="foot-note">
+      页面只展示脱敏 ID（如 <span class="mono">203**857</span>），不提供完整 ID 复制；同一成员跨周出现时分别计入各自期次。
+    </p>
+  </div>
+</BaseLayout>
+
+<style>
+  .lineup {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    padding-block: 6px 2px;
+  }
+
+  .group {
+    padding: 4px 24px 20px;
+    border-left: 1px solid var(--border);
+  }
+
+  .group:first-child {
+    border-left: 0;
+    padding-left: 0;
+  }
+
+  .group-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 8px 14px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border-strong);
+  }
+
+  .group.is-latest .group-head {
+    border-bottom-color: var(--gold);
+  }
+
+  .group-week {
+    display: flex;
+    align-items: baseline;
+    gap: 3px;
+  }
+
+  .group-week-num {
+    font-family: var(--font-serif);
+    font-size: 1.9rem;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .group-week-unit {
+    font-size: 0.68rem;
+    color: var(--text-dim);
+  }
+
+  .group-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    font-size: 0.64rem;
+    letter-spacing: 0.08em;
+    color: var(--text-faint);
+  }
+
+  .group-head .tag:last-child {
+    margin-left: auto;
+  }
+
+  .roster {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .roster-row {
+    display: grid;
+    grid-template-columns: 28px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px;
+    padding: 11px 0;
+    border-bottom: 1px solid var(--border-soft);
+  }
+
+  .roster-row:last-child {
+    border-bottom: 0;
+  }
+
+  .roster-row:hover {
+    background: var(--surface-2);
+  }
+
+  .r-index {
+    font-size: 0.62rem;
+    color: var(--text-faint);
+  }
+
+  .r-main {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .r-name {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 7px;
+    font-size: 0.92rem;
+    letter-spacing: 0.02em;
+    word-break: break-word;
+  }
+
+  .r-id {
+    font-size: 0.66rem;
+    letter-spacing: 0.08em;
+    color: var(--text-faint);
+  }
+
+  .r-reward {
+    font-size: 0.75rem;
+    color: var(--gold-text);
+    white-space: nowrap;
+  }
+
+  .foot-note {
+    margin-top: 22px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+    font-size: 0.7rem;
+    line-height: 1.8;
+    color: var(--text-faint);
+    max-width: 72ch;
+  }
+
+  @media (max-width: 760px) {
+    .group {
+      padding-inline: 0;
+      border-left: 0;
+      border-top: 1px solid var(--border);
+      padding-top: 16px;
+    }
+
+    .group:first-child {
+      border-top: 0;
+      padding-top: 0;
+    }
+  }
+</style>

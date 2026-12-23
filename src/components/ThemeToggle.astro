@@ -1,0 +1,45 @@
+---
+interface Props {
+  class?: string;
+}
+
+const { class: className } = Astro.props;
+---
+
+<button
+  class:list={['icon-btn', 'theme-toggle', className]}
+  type="button"
+  data-theme-toggle
+  aria-label="切换到浅色模式"
+  title="切换到浅色模式"
+  aria-pressed="false"
+>
+  <svg
+    class="i-moon"
+    viewBox="0 0 24 24"
+    width="17"
+    height="17"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="1.6"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    aria-hidden="true"
+  >
+    <path d="M20 14.6A8.6 8.6 0 1 1 9.4 4a7 7 0 0 0 10.6 10.6Z"></path>
+  </svg>
+  <svg
+    class="i-sun"
+    viewBox="0 0 24 24"
+    width="17"
+    height="17"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="1.6"
+    stroke-linecap="round"
+    aria-hidden="true"
+  >
+    <circle cx="12" cy="12" r="4.2"></circle>
+    <path d="M12 2.2v2.2M12 19.6v2.2M4.2 12H2M22 12h-2.2M5.9 5.9 7.4 7.4M16.6 16.6l1.5 1.5M18.1 5.9l-1.5 1.5M7.4 16.6l-1.5 1.5"></path>
+  </svg>
+</button>

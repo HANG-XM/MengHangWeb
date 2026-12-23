@@ -1,0 +1,77 @@
+---
+import { navItems } from '../data/site.config';
+import { latestMonthly, latestWeekly, weekText, weeklyRangeLabel } from '../lib/clan';
+import ThemeToggle from './ThemeToggle.astro';
+
+const pathname = Astro.url.pathname.replace(/\/+$/, '') || '/';
+const isActive = (href: string) => (href === '/' ? pathname === '/' : pathname === href);
+---
+
+<aside class="rail">
+  <div class="rail-brand">
+    <a class="brand" href="/" aria-label="梦杭家族 · 返回首页">
+      <span class="brand-tick" aria-hidden="true"></span>
+      <span class="brand-name">梦杭家族</span>
+    </a>
+    <p class="rail-kicker">Night Archive</p>
+  </div>
+
+  <nav class="rail-nav" id="site-nav" aria-label="主导航">
+    <ul>
+      {
+        navItems.map((item, index) => (
+          <li>
+            <a class="nav-item" href={item.href} aria-current={isActive(item.href) ? 'page' : undefined}>
+              <span class="nav-idx" aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
+              <span class="nav-label">{item.label}</span>
+              <span class="nav-en" aria-hidden="true">{item.en}</span>
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+  </nav>
+
+  <div class="rail-meta">
+    <p class="rail-meta-label">当期档案</p>
+    {
+      latestWeekly ? (
+        <>
+          <p class="rail-meta-value">{latestWeekly.year ?? '—'}{latestWeekly.half ?? ''}</p>
+          <p class="rail-meta-sub">
+            {weekText(latestWeekly)} · {weeklyRangeLabel(latestWeekly)}
+          </p>
+        </>
+      ) : (
+        <p class="rail-meta-sub">暂无记录</p>
+      )
+    }
+    {latestMonthly && <p class="rail-meta-sub">月榜 {latestMonthly.year}年{latestMonthly.monthLabel}</p>}
+  </div>
+
+  <div class="rail-foot">
+    <button
+      class="icon-btn menu-btn"
+      type="button"
+      data-menu-toggle
+      aria-expanded="false"
+      aria-controls="site-nav"
+      aria-label="打开导航菜单"
+    >
+      <svg
+        viewBox="0 0 24 24"
+        width="17"
+        height="17"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.5"
+        stroke-linecap="square"
+        aria-hidden="true"
+      >
+        <path d="M3 7h18M3 12h18M3 17h12"></path>
+      </svg>
+    </button>
+    <ThemeToggle />
+    <span class="rail-note">成员 ID 已脱敏</span>
+  </div>
+</aside>

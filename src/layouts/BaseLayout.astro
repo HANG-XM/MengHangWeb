@@ -1,0 +1,124 @@
+---
+import '../styles/global.css';
+import SiteRail from '../components/SiteRail.astro';
+import SiteFooter from '../components/SiteFooter.astro';
+import { siteConfig } from '../data/site.config';
+
+interface Props {
+  title: string;
+  description?: string;
+  noindex?: boolean;
+}
+
+const { title, description = siteConfig.description, noindex = false } = Astro.props;
+const pageTitle = title === siteConfig.name ? `${siteConfig.name} · ${siteConfig.tagline}` : `${title}｜${siteConfig.name}`;
+const canonical = siteConfig.siteUrl ? new URL(Astro.url.pathname, siteConfig.siteUrl).href : '';
+---
+
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{pageTitle}</title>
+    <meta name="description" content={description} />
+    <meta name="color-scheme" content="dark light" />
+    <meta name="theme-color" content="#070B14" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    {noindex ? <meta name="robots" content="noindex, nofollow" /> : <meta name="robots" content="index, follow" />}
+    {canonical && <link rel="canonical" href={canonical} />}
+    {canonical && <meta property="og:url" content={canonical} />}
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content={siteConfig.name} />
+    <meta property="og:locale" content="zh_CN" />
+    <meta property="og:title" content={pageTitle} />
+    <meta property="og:description" content={description} />
+    <meta name="twitter:card" content="summary" />
+    <script is:inline>
+      (function () {
+        var theme = 'dark';
+        try {
+          var stored = window.localStorage.getItem('mh-theme');
+          if (stored === 'light' || stored === 'dark') theme = stored;
+        } catch (error) {
+          theme = 'dark';
+        }
+        document.documentElement.dataset.theme = theme;
+      })();
+    </script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">跳到主要内容</a>
+    <div class="shell">
+      <SiteRail />
+      <div class="shell-main">
+        <main id="main">
+          <slot />
+        </main>
+        <SiteFooter />
+      </div>
+    </div>
+
+    <script>
+      const root = document.documentElement;
+
+      function applyTheme(theme: string) {
+        root.dataset.theme = theme;
+        const nextLabel = theme === 'dark' ? '切换到浅色模式' : '切换到深色模式';
+        document.querySelectorAll<HTMLButtonElement>('[data-theme-toggle]').forEach((button) => {
+          button.setAttribute('aria-label', nextLabel);
+          button.setAttribute('title', nextLabel);
+          button.setAttribute('aria-pressed', String(theme === 'light'));
+        });
+        const meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute('content', theme === 'dark' ? '#070B14' : '#F5F7FB');
+      }
+
+      document.querySelectorAll<HTMLButtonElement>('[data-theme-toggle]').forEach((button) => {
+        button.addEventListener('click', () => {
+          const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
+          try {
+            window.localStorage.setItem('mh-theme', next);
+          } catch (error) {
+            /* 隐私模式下忽略持久化失败 */
+          }
+          applyTheme(next);
+        });
+      });
+
+      applyTheme(root.dataset.theme === 'light' ? 'light' : 'dark');
+
+      const menuButton = document.querySelector<HTMLButtonElement>('[data-menu-toggle]');
+      const siteNav = document.getElementById('site-nav');
+
+      if (menuButton && siteNav) {
+        const setMenu = (open: boolean) => {
+          siteNav.dataset.open = String(open);
+          menuButton.setAttribute('aria-expanded', String(open));
+          menuButton.setAttribute('aria-label', open ? '关闭导航菜单' : '打开导航菜单');
+        };
+
+        menuButton.addEventListener('click', () => {
+          setMenu(siteNav.dataset.open !== 'true');
+        });
+
+        siteNav.addEventListener('click', (event) => {
+          if (event.target instanceof HTMLAnchorElement) setMenu(false);
+        });
+
+        document.addEventListener('keydown', (event) => {
+          if (event.key !== 'Escape' || siteNav.dataset.open !== 'true') return;
+          setMenu(false);
+          menuButton.focus();
+        });
+
+        document.addEventListener('click', (event) => {
+          if (siteNav.dataset.open !== 'true') return;
+          if (!(event.target instanceof Node)) return;
+          if (siteNav.contains(event.target) || menuButton.contains(event.target)) return;
+          setMenu(false);
+        });
+      }
+    </script>
+  </body>
+</html>

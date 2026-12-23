@@ -1,0 +1,296 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { cardKinds, num } from '../lib/clan';
+
+const cellText = (value: number | null, text: string | null, pending: boolean) => {
+  if (typeof value === 'number') return num(value);
+  if (pending) return '待核算';
+  if (text) return text;
+  return '—';
+};
+
+const sharedNote = cardKinds[0]?.note ?? null;
+---
+
+<BaseLayout
+  title="卡牌升级"
+  description="梦杭家族道具卡升级速查：白卡、蓝卡、紫卡 1–13 级的碎片、万能碎片与白金币消耗明细及总计。"
+>
+  <header class="page-head">
+    <div class="page">
+      <p class="kicker">Cards</p>
+      <h1 class="page-title">道具卡升级</h1>
+      <p class="page-lede">
+        白卡、蓝卡、紫卡逐级消耗，三种卡并列展开。1 级为「新卡直购」，其碎片、万能碎片与白金币不再拆分，因此不计入总计。
+      </p>
+      <p class="page-meta">
+        <span>{num(cardKinds.length)} 个卡种</span>
+        <span>1–13 级</span>
+        <span>总计统计 2–13 级</span>
+      </p>
+    </div>
+  </header>
+
+  <div class="page">
+    <div class="totals-strip">
+      {
+        cardKinds.map((kind) => (
+          <div class="tot">
+            <p class="tot-name">{kind.name}</p>
+            <div class="tot-figures">
+              <div>
+                <span class="tot-label">碎片</span>
+                <span class="tot-value mono">{num(kind.totals.shards)}</span>
+              </div>
+              <div>
+                <span class="tot-label">万能碎片</span>
+                <span class="tot-value mono">{num(kind.totals.universalShards)}</span>
+              </div>
+              <div>
+                <span class="tot-label">白金币</span>
+                <span class="tot-value mono">{num(kind.totals.coins)}</span>
+              </div>
+            </div>
+            {kind.totalsMismatch && <span class="tag tag-review">总计待核对</span>}
+          </div>
+        ))
+      }
+    </div>
+
+    <div class="sec-head section-head">
+      <span class="sec-index">01</span>
+      <h2 class="sec-title">逐级明细</h2>
+      <span class="sec-note">1 级按原文展示，空白以「—」表示</span>
+    </div>
+
+    <div class="card-grid">
+      {
+        cardKinds.map((kind) => (
+          <section class="card-block" aria-labelledby={`card-${kind.key}`}>
+            <div class="card-head">
+              <h2 class="card-name" id={`card-${kind.key}`}>
+                {kind.name}
+              </h2>
+              <span class="mono card-count">{kind.levels.length} 级</span>
+            </div>
+
+            <div class="table-scroll">
+              <table class="sheet-table card-table">
+                <caption class="sr-only">{kind.name}升级消耗明细</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">等级</th>
+                    <th scope="col">碎片</th>
+                    <th scope="col">万能碎片</th>
+                    <th scope="col">白金币</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {kind.levels.map((level) => (
+                    <tr>
+                      <th scope="row" class="level-cell">
+                        {level.levelLabel}
+                      </th>
+                      <td class="mono">{cellText(level.shards, level.shardsText, level.pending)}</td>
+                      <td class="mono">
+                        {cellText(level.universalShards, level.universalShardsText, level.pending)}
+                      </td>
+                      <td class="mono">{cellText(level.coins, level.coinsText, level.pending)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+                <tfoot>
+                  <tr>
+                    <th scope="row">总计</th>
+                    <td class="mono">{num(kind.totals.shards)}</td>
+                    <td class="mono">{num(kind.totals.universalShards)}</td>
+                    <td class="mono">{num(kind.totals.coins)}</td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          </section>
+        ))
+      }
+    </div>
+
+    <p class="foot-note">
+      {sharedNote ?? '总计取自源表合计行。'}
+      {cardKinds.some((kind) => kind.totalsSource === 'computed') && ' 部分卡种缺少总计行，已按数据行求和。'}
+      {cardKinds.some((kind) => kind.totalsMismatch) && ' 存在总计行与数据行求和不一致的情况，页面展示源表总计值。'}
+    </p>
+  </div>
+</BaseLayout>
+
+<style>
+  .totals-strip {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    border-block: 1px solid var(--border);
+  }
+
+  .tot {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 16px 20px 18px;
+    border-left: 1px solid var(--border-soft);
+  }
+
+  .tot:first-child {
+    border-left: 0;
+    padding-left: 2px;
+  }
+
+  .tot-name {
+    font-family: var(--font-serif);
+    font-size: 1rem;
+    letter-spacing: 0.2em;
+    color: var(--text);
+  }
+
+  .tot-figures {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .tot-figures > div {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .tot-label {
+    font-family: var(--font-mono);
+    font-size: 0.54rem;
+    letter-spacing: 0.14em;
+    color: var(--text-faint);
+    white-space: nowrap;
+  }
+
+  .tot-value {
+    font-size: 0.92rem;
+    letter-spacing: 0.01em;
+  }
+
+  .section-head {
+    margin-top: clamp(28px, 4vw, 44px);
+  }
+
+  .card-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(318px, 1fr));
+    gap: 26px 30px;
+    align-items: start;
+  }
+
+  .card-block {
+    min-width: 0;
+  }
+
+  .card-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .card-name {
+    font-family: var(--font-serif);
+    font-size: 1.04rem;
+    letter-spacing: 0.18em;
+  }
+
+  .card-count {
+    font-size: 0.6rem;
+    letter-spacing: 0.1em;
+    color: var(--text-faint);
+  }
+
+  .card-table {
+    min-width: 286px;
+  }
+
+  .card-table th[scope="row"] {
+    padding: 10px 12px;
+    text-align: left;
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    color: var(--text-dim);
+    border-bottom: 1px solid var(--border-soft);
+    white-space: nowrap;
+  }
+
+  .card-table td {
+    padding: 10px 12px;
+    text-align: right;
+  }
+
+  .card-table thead th:nth-child(n + 2) {
+    text-align: right;
+  }
+
+  .card-table tfoot th {
+    padding: 10px 12px;
+    text-align: left;
+    font-family: var(--font-sans);
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--text);
+    border-top: 1px solid var(--border-strong);
+    border-bottom: 0;
+    background: var(--surface);
+  }
+
+  .card-table tfoot td {
+    border-top: 1px solid var(--border-strong);
+    border-bottom: 0;
+    font-size: 0.86rem;
+  }
+
+  .foot-note {
+    margin-top: 24px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+    font-size: 0.68rem;
+    line-height: 1.85;
+    color: var(--text-faint);
+    max-width: 76ch;
+  }
+
+  @media (max-width: 820px) {
+    .totals-strip {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .tot {
+      border-left: 0;
+      border-top: 1px solid var(--border-soft);
+      padding-inline: 0;
+    }
+
+    .tot:first-child {
+      border-top: 0;
+    }
+  }
+
+  @media (max-width: 720px) {
+    .card-table th[scope="row"],
+    .card-table tfoot th {
+      position: sticky;
+      left: 0;
+      z-index: 1;
+      background: var(--bg);
+    }
+
+    .card-table tfoot th {
+      background: var(--surface);
+    }
+  }
+</style>

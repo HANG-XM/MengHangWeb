@@ -1,0 +1,558 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import TrendChart from '../components/TrendChart.astro';
+import { siteConfig } from '../data/site.config';
+import {
+  cardKinds,
+  currentLeaders,
+  latestMonthly,
+  latestRewardGroup,
+  latestWeekly,
+  num,
+  rankText,
+  rewardText,
+  seasonLabel,
+  weekText,
+  weeklyRangeLabel,
+  weeklyTrend,
+} from '../lib/clan';
+
+const trend = weeklyTrend(12);
+const trendPoints = trend.map((item) => ({
+  label: `${item.week}周`,
+  value: item.rank as number,
+  title: `${item.season} 第${item.week}周 · 名次 ${item.rank}`,
+}));
+
+const spark = weeklyTrend(8);
+const sparkRanks = spark.map((item) => item.rank as number);
+const sparkMin = Math.min(...sparkRanks);
+const sparkMax = Math.max(...sparkRanks);
+const sparkBars = spark.map((item, index) => ({
+  height: 5 + Math.round(((sparkMax - (item.rank as number)) / (sparkMax - sparkMin || 1)) * 25),
+  isLast: index === spark.length - 1,
+}));
+
+const cardNote = cardKinds[0]?.note ?? '总计按源表合计行展示';
+---
+
+<BaseLayout
+  title={siteConfig.name}
+  description="梦杭家族荣誉年鉴：最新周排名、月排名、活跃奖励、在任副组长与道具卡升级数据，按期归档。"
+>
+  <div class="page">
+    <div class="topline">
+      <p class="kicker">夜航档案 / Night Archive</p>
+      <p class="topline-stamp mono">截至 {latestWeekly?.endDate ?? '—'}</p>
+    </div>
+
+    <div class="mosaic">
+      <section class="tile t-hero">
+        <h1 class="wordmark reveal">梦杭家族</h1>
+        <p class="tagline reveal" style="--d:0.06s">记录并肩，见证荣誉</p>
+        <p class="hero-lede reveal" style="--d:0.12s">
+          每一期排名、每一次奖励、每一段任职，都按原始记录归档。数字会变，档案留下。
+        </p>
+        <div class="hero-actions reveal" style="--d:0.18s">
+          <a class="btn btn-primary" href="/rankings">
+            查看排名档案
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" aria-hidden="true">
+              <path d="M4 12h15M13 6l6 6-6 6"></path>
+            </svg>
+          </a>
+          <a class="btn btn-ghost" href="/rewards">活跃奖励</a>
+        </div>
+        <p class="hero-note mono reveal" style="--d:0.24s">成员 ID 已脱敏 · 按期归档 · 无外部数据请求</p>
+      </section>
+
+      {
+        latestWeekly && (
+          <section class="tile t-latest reveal" style="--d:0.08s" aria-label="最新一周排名">
+            <div class="tile-head">
+              <span class="tile-label">最新一周</span>
+              <span class="tag tag-latest">最新</span>
+            </div>
+
+            <p class="latest-rank">
+              <span class="latest-hash" aria-hidden="true">#</span>
+              <span class="latest-num">{rankText(latestWeekly)}</span>
+              <span class="latest-unit">名次</span>
+              <span class="latest-ghost" aria-hidden="true">{latestWeekly.rank ?? '—'}</span>
+            </p>
+
+            <dl class="latest-list">
+              <div>
+                <dt>赛季</dt>
+                <dd class="mono">{seasonLabel(latestWeekly)}</dd>
+              </div>
+              <div>
+                <dt>周次</dt>
+                <dd class="mono">{weekText(latestWeekly)}</dd>
+              </div>
+              <div>
+                <dt>日期</dt>
+                <dd class="mono" title={latestWeekly.dateRange}>{weeklyRangeLabel(latestWeekly)}</dd>
+              </div>
+              <div>
+                <dt>奖励</dt>
+                <dd class="gold">{rewardText(latestWeekly)}</dd>
+              </div>
+            </dl>
+
+            <div class="spark" aria-hidden="true">
+              {sparkBars.map((bar) => (
+                <span class:list={['spark-bar', { 'is-last': bar.isLast }]} style={`height:${bar.height}px`}></span>
+              ))}
+            </div>
+          </section>
+        )
+      }
+
+      <section class="tile t-monthly">
+        <div class="tile-head">
+          <span class="tile-label">最新月榜</span>
+          <a class="link-arrow" href="/rankings">月榜 →</a>
+        </div>
+        <p class="tile-value">
+          {latestMonthly ? rankText(latestMonthly) : '—'}<span class="tile-unit">名</span>
+        </p>
+        <p class="tile-foot">
+          {latestMonthly
+            ? `${latestMonthly.year}年${latestMonthly.monthLabel} · ${rewardText(latestMonthly)}`
+            : '暂无记录'}
+        </p>
+      </section>
+
+      <section class="tile t-deputy">
+        <div class="tile-head">
+          <span class="tile-label">在任副组长</span>
+          <a class="link-arrow" href="/leaders">历任 →</a>
+        </div>
+        <p class="tile-value">{num(currentLeaders.length)}<span class="tile-unit">人</span></p>
+        {
+          currentLeaders.length > 0 ? (
+            <ul class="deputy-list">
+              {currentLeaders.map((leader) => (
+                <li>
+                  <span class="deputy-sq" aria-hidden="true">{leader.name.slice(0, 1)}</span>
+                  <span class="deputy-name">{leader.name}</span>
+                  <span class="deputy-since mono">自 {leader.startDate ?? '—'}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p class="tile-foot">暂无在任记录</p>
+          )
+        }
+      </section>
+
+      <section class="tile t-rewards">
+        <div class="tile-head">
+          <span class="tile-label">最近活跃奖励</span>
+          <a class="link-arrow" href="/rewards">全部 →</a>
+        </div>
+        <p class="tile-value">
+          {latestRewardGroup ? num(latestRewardGroup.members.length) : '—'}<span class="tile-unit">人</span>
+        </p>
+        <p class="tile-foot">
+          {latestRewardGroup ? `${latestRewardGroup.year}年 · ${weekText(latestRewardGroup)}` : '暂无记录'}
+        </p>
+        {
+          latestRewardGroup && latestRewardGroup.members.length > 0 && (
+            <ul class="roster">
+              {latestRewardGroup.members.map((member) => (
+                <li>{member.name}</li>
+              ))}
+            </ul>
+          )
+        }
+      </section>
+
+      <section class="tile t-trend">
+        <div class="tile-head">
+          <span class="tile-label">周排名趋势 · 近 {trend.length} 期</span>
+          <a class="link-arrow" href="/rankings">完整档案 →</a>
+        </div>
+        <TrendChart
+          points={trendPoints}
+          height={228}
+          caption="越靠上名次越好 · 方点为每期名次，实心方点为最新一期"
+          ariaLabel={`周排名趋势折线图，共 ${trend.length} 期，纵轴越靠上名次越好。`}
+        />
+      </section>
+
+      <section class="tile t-cards">
+        <div class="tile-head">
+          <span class="tile-label">道具卡总计</span>
+          <a class="link-arrow" href="/cards">逐级 →</a>
+        </div>
+        <table class="mini-table">
+          <caption class="sr-only">三种道具卡的升级消耗总计</caption>
+          <thead>
+            <tr>
+              <th scope="col">卡种</th>
+              <th scope="col">碎片</th>
+              <th scope="col">万能</th>
+              <th scope="col">金币</th>
+            </tr>
+          </thead>
+          <tbody>
+            {
+              cardKinds.map((kind) => (
+                <tr>
+                  <th scope="row">{kind.name}</th>
+                  <td class="mono">{num(kind.totals.shards)}</td>
+                  <td class="mono">{num(kind.totals.universalShards)}</td>
+                  <td class="mono">{num(kind.totals.coins)}</td>
+                </tr>
+              ))
+            }
+          </tbody>
+        </table>
+        <p class="tile-foot">{cardNote}</p>
+      </section>
+    </div>
+  </div>
+</BaseLayout>
+
+<style>
+  .topline {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 18px;
+    padding-block: 18px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .topline-stamp {
+    font-size: 0.62rem;
+    letter-spacing: 0.14em;
+    color: var(--text-faint);
+    text-transform: uppercase;
+  }
+
+  .mosaic {
+    margin-top: 1px;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+  }
+
+  .t-hero {
+    grid-column: span 7;
+    grid-row: span 2;
+    padding: 26px 28px 24px;
+    justify-content: center;
+    gap: 14px;
+  }
+
+  .t-latest {
+    grid-column: span 5;
+    grid-row: span 2;
+    background: var(--surface);
+    padding: 18px 22px 20px;
+  }
+
+  .t-monthly {
+    grid-column: span 3;
+  }
+
+  .t-deputy {
+    grid-column: span 4;
+  }
+
+  .t-rewards {
+    grid-column: span 5;
+  }
+
+  .t-trend {
+    grid-column: span 8;
+    grid-row: span 2;
+  }
+
+  .t-cards {
+    grid-column: span 4;
+    grid-row: span 2;
+  }
+
+  .wordmark {
+    font-family: var(--font-serif);
+    font-size: clamp(2.5rem, 5.4vw, 4.4rem);
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    line-height: 1;
+    margin-left: -0.04em;
+  }
+
+  .tagline {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    font-size: 0.88rem;
+    letter-spacing: 0.24em;
+    color: var(--text);
+  }
+
+  .tagline::before {
+    content: "";
+    width: 36px;
+    height: 1px;
+    background: var(--gold);
+    flex: 0 0 36px;
+  }
+
+  .hero-lede {
+    max-width: 32ch;
+    font-size: 0.87rem;
+    line-height: 1.85;
+    color: var(--text-dim);
+  }
+
+  .hero-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 2px;
+  }
+
+  .hero-note {
+    font-size: 0.6rem;
+    letter-spacing: 0.1em;
+    color: var(--text-faint);
+  }
+
+  /* 最新一期 */
+  .latest-rank {
+    position: relative;
+    display: flex;
+    align-items: baseline;
+    gap: 7px;
+    padding-block: 8px 10px;
+  }
+
+  .latest-hash {
+    align-self: flex-start;
+    padding-top: 10px;
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    color: var(--gold-text);
+  }
+
+  .latest-num {
+    position: relative;
+    z-index: 1;
+    font-family: var(--font-serif);
+    font-size: clamp(2.9rem, 5vw, 3.9rem);
+    line-height: 0.94;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .latest-unit {
+    font-size: 0.66rem;
+    letter-spacing: 0.2em;
+    color: var(--text-dim);
+  }
+
+  .latest-ghost {
+    position: absolute;
+    right: -2px;
+    top: -26px;
+    font-family: var(--font-serif);
+    font-size: 7.4rem;
+    line-height: 1;
+    color: var(--gold);
+    opacity: 0.05;
+    pointer-events: none;
+    user-select: none;
+  }
+
+  .latest-list {
+    display: grid;
+    margin: 0;
+    border-top: 1px solid var(--border-soft);
+  }
+
+  .latest-list > div {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 7px 0;
+    border-bottom: 1px solid var(--border-soft);
+  }
+
+  .latest-list dt {
+    font-size: 0.7rem;
+    letter-spacing: 0.14em;
+    color: var(--text-faint);
+  }
+
+  .latest-list dd {
+    margin: 0;
+    font-size: 0.82rem;
+  }
+
+  .gold {
+    color: var(--gold-text);
+  }
+
+  .spark {
+    display: flex;
+    align-items: flex-end;
+    gap: 3px;
+    height: 34px;
+    margin-top: auto;
+    padding-top: 12px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .spark-bar {
+    flex: 1;
+    background: var(--border-strong);
+  }
+
+  .spark-bar.is-last {
+    background: var(--gold);
+  }
+
+  /* 副组长 / 奖励名单 */
+  .deputy-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 2px;
+  }
+
+  .deputy-list li {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    font-size: 0.88rem;
+  }
+
+  .deputy-sq {
+    display: grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    flex: 0 0 20px;
+    border: 1px solid color-mix(in srgb, var(--gold) 45%, transparent);
+    font-family: var(--font-serif);
+    font-size: 0.66rem;
+    color: var(--gold-text);
+  }
+
+  .deputy-name {
+    letter-spacing: 0.03em;
+  }
+
+  .deputy-since {
+    margin-left: auto;
+    font-size: 0.62rem;
+    color: var(--text-faint);
+  }
+
+  .roster {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    margin-top: 4px;
+    font-size: 0.82rem;
+    color: var(--text-dim);
+  }
+
+  .roster li + li::before {
+    content: "·";
+    margin-right: 12px;
+    color: var(--text-faint);
+  }
+
+  /* 卡牌迷你表 */
+  .mini-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 2px;
+    font-size: 0.78rem;
+  }
+
+  .mini-table th {
+    padding: 6px 0;
+    text-align: left;
+    font-family: var(--font-mono);
+    font-size: 0.56rem;
+    font-weight: 500;
+    letter-spacing: 0.12em;
+    color: var(--text-faint);
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+
+  .mini-table th:not(:first-child),
+  .mini-table td {
+    text-align: right;
+    padding-left: 8px;
+  }
+
+  .mini-table tbody th {
+    padding: 9px 0;
+    font-family: var(--font-sans);
+    font-size: 0.82rem;
+    letter-spacing: 0.08em;
+    color: var(--text);
+    border-bottom: 1px solid var(--border-soft);
+  }
+
+  .mini-table td {
+    padding: 9px 0;
+    border-bottom: 1px solid var(--border-soft);
+    font-size: 0.8rem;
+  }
+
+  .mini-table tbody tr:last-child th,
+  .mini-table tbody tr:last-child td {
+    border-bottom: 0;
+  }
+
+  @media (max-width: 1100px) {
+    .mosaic {
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+
+    .t-hero,
+    .t-latest,
+    .t-trend,
+    .t-cards {
+      grid-column: span 6;
+      grid-row: span 1;
+    }
+
+    .t-monthly,
+    .t-deputy {
+      grid-column: span 3;
+    }
+
+    .t-rewards {
+      grid-column: span 6;
+    }
+
+    .t-hero {
+      padding: 22px;
+    }
+  }
+
+  @media (max-width: 700px) {
+    .t-monthly,
+    .t-deputy,
+    .t-rewards {
+      grid-column: span 6;
+    }
+
+    .tile {
+      padding: 18px;
+    }
+
+    .wordmark {
+      font-size: clamp(2.4rem, 11vw, 3.2rem);
+    }
+  }
+</style>

@@ -1,0 +1,402 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { clan, currentLeaders, latestWeekly, num } from '../lib/clan';
+
+const records = clan.leaders.history;
+
+const parseDate = (value: string | null) => (value ? Date.parse(`${value}T00:00:00Z`) : null);
+const referenceEnd = parseDate(latestWeekly?.endDate ?? null) ?? Date.now();
+
+const spans = records.map((record) => {
+  const start = parseDate(record.startDate) ?? referenceEnd;
+  const end = parseDate(record.endDate) ?? referenceEnd;
+  return { record, start, end: Math.max(end, start) };
+});
+
+const minStart = Math.min(...spans.map((item) => item.start));
+const maxEnd = Math.max(...spans.map((item) => item.end));
+
+const startDate = new Date(minStart);
+const endDate = new Date(maxEnd);
+const axisStart = Date.UTC(startDate.getUTCFullYear(), startDate.getUTCMonth(), 1);
+const axisEnd = Date.UTC(endDate.getUTCFullYear(), endDate.getUTCMonth() + 1, 1);
+const axisSpan = Math.max(axisEnd - axisStart, 1);
+
+const ticks: { left: number; label: string; year: number }[] = [];
+for (let cursor = axisStart; cursor <= axisEnd; cursor = Date.UTC(new Date(cursor).getUTCFullYear(), new Date(cursor).getUTCMonth() + 1, 1)) {
+  const current = new Date(cursor);
+  const left = ((cursor - axisStart) / axisSpan) * 100;
+  const isYearStart = current.getUTCMonth() === 0;
+  ticks.push({
+    left,
+    label: isYearStart ? `${current.getUTCFullYear()}` : `${current.getUTCMonth() + 1}月`,
+    year: current.getUTCFullYear(),
+  });
+  if (ticks.length > 30) break;
+}
+
+const bars = spans.map((item) => {
+  const left = ((item.start - axisStart) / axisSpan) * 100;
+  const width = Math.max(((item.end - item.start) / axisSpan) * 100, 3);
+  const clampedLeft = Math.min(left, 100 - width);
+  return {
+    record: item.record,
+    left: Math.max(clampedLeft, 0),
+    width,
+    endLabel: item.record.endDate ?? '至今',
+  };
+});
+---
+
+<BaseLayout
+  title="副组长"
+  description="梦杭家族副组长任职档案：现任副组长与历任任期时间轴，含脱敏 ID、任职状态与任期天数。"
+>
+  <header class="page-head">
+    <div class="page">
+      <p class="kicker">Deputies</p>
+      <h1 class="page-title">副组长</h1>
+      <p class="page-lede">
+        现任副组长与历任任期时间轴。在任成员只显示开始日期与「至今」，卸任成员按任期天数计算；成员 ID 已脱敏。
+      </p>
+      <p class="page-meta">
+        <span>在任 {num(currentLeaders.length)} 人</span>
+        <span>共 {num(records.length)} 条任职记录</span>
+        <span>时间轴截至 {latestWeekly?.endDate ?? '—'}</span>
+      </p>
+    </div>
+  </header>
+
+  <div class="page">
+    <section aria-labelledby="current-title">
+      <div class="sec-head">
+        <span class="sec-index">01</span>
+        <h2 class="sec-title" id="current-title">在任</h2>
+        <span class="sec-note">状态与日期取自源表</span>
+      </div>
+
+      {
+        currentLeaders.length > 0 ? (
+          <ul class="current-list">
+            {currentLeaders.map((leader) => (
+              <li class="current-row">
+                <span class="seal" aria-hidden="true">{leader.name.slice(0, 1)}</span>
+                <span class="c-main">
+                  <span class="c-name">{leader.name}</span>
+                  <span class="c-id mono">ID {leader.idMasked ?? '待核对'}</span>
+                </span>
+                <span class="c-date mono">自 {leader.startDate ?? '待核对'} · 至今</span>
+                <span class="tag tag-ok">在任</span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p class="empty-state">暂无在任副组长记录。</p>
+        )
+      }
+    </section>
+
+    <section class="sec" aria-labelledby="history-title">
+      <div class="sec-head">
+        <span class="sec-index">02</span>
+        <h2 class="sec-title" id="history-title">任期时间轴</h2>
+        <span class="sec-note">按开始日期倒序 · 条长即任期</span>
+      </div>
+
+      <div class="gantt-wrap">
+        <div class="gantt">
+          <div class="g-axis" aria-hidden="true">
+            <span class="g-axis-who">任职人</span>
+            <div class="g-axis-track">
+              {
+                ticks.map((tick) => (
+                  <span class="g-tick" style={`left:${tick.left.toFixed(2)}%`}>
+                    <i></i>
+                    {tick.label}
+                  </span>
+                ))
+              }
+            </div>
+            <span class="g-axis-side">任期</span>
+          </div>
+
+          <ol class="g-rows">
+            {
+              bars.map((item) => (
+                <li class:list={['g-row', { 'is-current': item.record.isCurrent }]}>
+                  <div class="g-who">
+                    <span class="g-name">
+                      {item.record.name}
+                      {item.record.isCurrent && <span class="tag tag-ok">在任</span>}
+                    </span>
+                    <span class="g-id mono">ID {item.record.idMasked ?? '待核对'}</span>
+                  </div>
+
+                  <div class="g-track">
+                    <span
+                      class="g-bar"
+                      style={`left:${item.left.toFixed(2)}%;width:${item.width.toFixed(2)}%`}
+                    >
+                      <span class="sr-only">
+                        {item.record.startDate ?? '开始日期待核对'} 至 {item.endLabel}
+                      </span>
+                    </span>
+                  </div>
+
+                  <div class="g-side">
+                    <span class="mono g-tenure">
+                      {item.record.isCurrent
+                        ? '在任中'
+                        : item.record.tenureDays === null
+                          ? '任期待核对'
+                          : `${num(item.record.tenureDays)} 天`}
+                    </span>
+                    <span class="g-range mono">
+                      {item.endLabel === '至今' ? '' : `→ ${item.endLabel}`}
+                    </span>
+                  </div>
+                </li>
+              ))
+            }
+          </ol>
+        </div>
+      </div>
+
+      <p class="gantt-note">
+        时间轴以最早任职月份为起点、最新记录月份为终点；金色条为在任成员，条长对应任期跨度。
+      </p>
+    </section>
+  </div>
+</BaseLayout>
+
+<style>
+  .current-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    gap: 1px;
+    background: var(--border);
+    border-block: 1px solid var(--border);
+  }
+
+  .current-row {
+    display: grid;
+    grid-template-columns: 34px minmax(0, 1fr) auto;
+    grid-template-areas:
+      "seal main tag"
+      "seal date tag";
+    align-items: center;
+    gap: 2px 12px;
+    padding: 16px 18px;
+    background: var(--bg);
+  }
+
+  .seal {
+    grid-area: seal;
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    border: 1px solid color-mix(in srgb, var(--gold) 45%, transparent);
+    font-family: var(--font-serif);
+    font-size: 0.94rem;
+    color: var(--gold-text);
+  }
+
+  .c-main {
+    grid-area: main;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+  }
+
+  .c-name {
+    font-family: var(--font-serif);
+    font-size: 1.08rem;
+    letter-spacing: 0.06em;
+  }
+
+  .c-id {
+    font-size: 0.64rem;
+    letter-spacing: 0.08em;
+    color: var(--text-faint);
+  }
+
+  .c-date {
+    grid-area: date;
+    font-size: 0.64rem;
+    letter-spacing: 0.04em;
+    color: var(--text-dim);
+  }
+
+  .current-row > .tag {
+    grid-area: tag;
+    align-self: center;
+  }
+
+  /* 任期时间轴 */
+  .gantt-wrap {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .gantt {
+    min-width: 560px;
+    padding-top: 4px;
+  }
+
+  .g-axis,
+  .g-row {
+    display: grid;
+    grid-template-columns: 150px minmax(0, 1fr) 92px;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .g-axis {
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border-strong);
+  }
+
+  .g-axis-who,
+  .g-axis-side {
+    font-family: var(--font-mono);
+    font-size: 0.56rem;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--text-faint);
+  }
+
+  .g-axis-side {
+    text-align: right;
+  }
+
+  .g-axis-track {
+    position: relative;
+    height: 14px;
+  }
+
+  .g-tick {
+    position: absolute;
+    top: 0;
+    transform: translateX(-50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    font-family: var(--font-mono);
+    font-size: 0.56rem;
+    letter-spacing: 0.04em;
+    color: var(--text-faint);
+    white-space: nowrap;
+  }
+
+  .g-tick i {
+    order: 2;
+    width: 1px;
+    height: 4px;
+    background: var(--border-strong);
+  }
+
+  .g-rows {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .g-row {
+    padding-block: 11px;
+    border-bottom: 1px solid var(--border-soft);
+  }
+
+  .g-row:last-child {
+    border-bottom: 0;
+  }
+
+  .g-row:hover {
+    background: var(--surface-2);
+  }
+
+  .g-who {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+  }
+
+  .g-name {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 7px;
+    font-size: 0.88rem;
+    letter-spacing: 0.02em;
+  }
+
+  .g-id {
+    font-size: 0.6rem;
+    letter-spacing: 0.06em;
+    color: var(--text-faint);
+  }
+
+  .g-track {
+    position: relative;
+    height: 12px;
+    background: repeating-linear-gradient(
+      to right,
+      var(--border-soft) 0 1px,
+      transparent 1px 25%
+    );
+  }
+
+  .g-bar {
+    position: absolute;
+    top: 1px;
+    height: 10px;
+    background: var(--border-strong);
+  }
+
+  .g-row.is-current .g-bar {
+    background: var(--gold);
+  }
+
+  .g-row:hover .g-bar {
+    filter: brightness(1.15);
+  }
+
+  .g-side {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 1px;
+  }
+
+  .g-tenure {
+    font-size: 0.68rem;
+    color: var(--text);
+  }
+
+  .g-range {
+    font-size: 0.58rem;
+    color: var(--text-faint);
+  }
+
+  .gantt-note {
+    margin-top: 16px;
+    font-size: 0.68rem;
+    line-height: 1.8;
+    color: var(--text-faint);
+    max-width: 72ch;
+  }
+
+  @media (max-width: 720px) {
+    .current-list {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .g-axis,
+    .g-row {
+      grid-template-columns: 118px minmax(0, 1fr) 76px;
+      gap: 10px;
+    }
+  }
+</style>

@@ -1,0 +1,78 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+
+<BaseLayout title="页面未找到" description="请求的页面不存在，可返回首页或查看排名档案。" noindex>
+  <header class="page-head">
+    <div class="page">
+      <p class="kicker">Error / 404</p>
+      <h1 class="page-title">这一页没有档案</h1>
+      <p class="page-lede">链接可能已失效，或该期记录尚未归档。可以从下面的入口继续查看。</p>
+    </div>
+  </header>
+
+  <div class="page">
+    <div class="nf">
+      <p class="nf-num" aria-hidden="true">404</p>
+      <div class="nf-body">
+        <p class="nf-text">
+          档案按周、按月归档，每一条记录都有明确的期次。若你确信链接无误，可能是该期记录尚未归档。
+        </p>
+        <div class="row-12">
+          <a class="btn btn-primary" href="/">返回首页</a>
+          <a class="btn btn-ghost" href="/rankings">排名档案</a>
+          <a class="btn btn-ghost" href="/rewards">活跃奖励</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</BaseLayout>
+
+<style>
+  .nf {
+    display: grid;
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    gap: clamp(20px, 4vw, 48px);
+    align-items: center;
+    padding-block: clamp(16px, 3vw, 32px);
+  }
+
+  .nf-num {
+    font-family: var(--font-serif);
+    font-size: clamp(5rem, 15vw, 9rem);
+    line-height: 0.85;
+    letter-spacing: 0.04em;
+    color: transparent;
+    -webkit-text-stroke: 1px var(--gold);
+    opacity: 0.7;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .nf-body {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+    padding-left: clamp(0px, 2vw, 24px);
+    border-left: 1px solid var(--border);
+  }
+
+  .nf-text {
+    max-width: 42ch;
+    font-size: 0.9rem;
+    line-height: 1.85;
+    color: var(--text-dim);
+  }
+
+  @media (max-width: 720px) {
+    .nf {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .nf-body {
+      border-left: 0;
+      padding-left: 0;
+      border-top: 1px solid var(--border);
+      padding-top: 20px;
+    }
+  }
+</style>

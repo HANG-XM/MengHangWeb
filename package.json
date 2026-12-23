@@ -1,0 +1,23 @@
+{
+  "name": "menghang-clan-site",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "data:build": "node scripts/build-data.mjs",
+    "predev": "npm run data:build",
+    "dev": "astro dev",
+    "prebuild": "npm run data:build",
+    "build": "astro build",
+    "preview": "astro preview",
+    "check": "npm run data:build && astro check"
+  },
+  "dependencies": {
+    "astro": "^5.6.1",
+    "exceljs": "^4.4.0"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.4",
+    "typescript": "^5.8.3"
+  }
+}

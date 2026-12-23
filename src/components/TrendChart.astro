@@ -1,0 +1,171 @@
+---
+interface Point {
+  label: string;
+  value: number;
+  title?: string;
+}
+
+interface Props {
+  points: Point[];
+  caption: string;
+  ariaLabel: string;
+  height?: number;
+  compact?: boolean;
+}
+
+const { points, caption, ariaLabel, height = 262, compact = false } = Astro.props;
+
+const width = 900;
+const pad = compact
+  ? { top: 10, right: 6, bottom: 14, left: 6 }
+  : { top: 16, right: 12, bottom: 28, left: 42 };
+
+const values = points.map((point) => point.value);
+const minValue = points.length ? Math.min(...values) : 0;
+const maxValue = points.length ? Math.max(...values) : 1;
+const span = maxValue - minValue || 1;
+const innerW = width - pad.left - pad.right;
+const innerH = height - pad.top - pad.bottom;
+const baseline = pad.top + innerH;
+
+const toX = (index: number) =>
+  points.length === 1 ? pad.left + innerW / 2 : pad.left + (index * innerW) / (points.length - 1);
+/* 名次越小越靠上：Y 轴反转 */
+const toY = (value: number) => pad.top + ((value - minValue) / span) * innerH;
+
+const round = (value: number) => Math.round(value * 100) / 100;
+
+const coords = points.map((point, index) => [toX(index), toY(point.value)] as const);
+const polyline = coords.map(([x, y]) => `${round(x)},${round(y)}`).join(' ');
+const areaPath =
+  coords.length > 0
+    ? `M ${round(coords[0][0])} ${round(baseline)} ${coords
+        .map(([x, y]) => `L ${round(x)} ${round(y)}`)
+        .join(' ')} L ${round(coords[coords.length - 1][0])} ${round(baseline)} Z`
+    : '';
+
+const tickValues = minValue === maxValue ? [minValue] : [minValue, (minValue + maxValue) / 2, maxValue];
+const labelStep = Math.max(1, Math.ceil(points.length / (compact ? 4 : 8)));
+const lastIndex = points.length - 1;
+
+let chartCounter = (globalThis as any).__mhChartId ?? 0;
+(globalThis as any).__mhChartId = chartCounter + 1;
+const hatchId = `mh-hatch-${chartCounter}`;
+---
+
+{
+  points.length === 0 ? (
+    <div class="empty-state">暂无可用的趋势数据。</div>
+  ) : (
+    <figure class="plot-figure">
+      <div class="plot">
+        <svg
+          viewBox={`0 0 ${width} ${height}`}
+          width={width}
+          height={height}
+          role="img"
+          aria-label={ariaLabel}
+        >
+          <defs>
+            <pattern id={hatchId} width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+              <line x1="0" y1="0" x2="0" y2="7" stroke="var(--chart-line)" stroke-width="1" opacity="0.26"></line>
+            </pattern>
+          </defs>
+
+          {
+            !compact && (
+              <g aria-hidden="true">
+                {tickValues.map((tick) => (
+                  <g>
+                    <line
+                      x1={pad.left}
+                      x2={width - pad.right}
+                      y1={round(toY(tick))}
+                      y2={round(toY(tick))}
+                      stroke="var(--chart-grid)"
+                      stroke-width="1"
+                      stroke-dasharray="1 5"
+                    />
+                    <text x={pad.left - 10} y={round(toY(tick)) + 3.5} text-anchor="end">
+                      {Math.round(tick)}
+                    </text>
+                  </g>
+                ))}
+                <line
+                  x1={pad.left}
+                  x2={width - pad.right}
+                  y1={baseline}
+                  y2={baseline}
+                  stroke="var(--border-strong)"
+                  stroke-width="1"
+                />
+              </g>
+            )
+          }
+
+          <path d={areaPath} fill={`url(#${hatchId})`} stroke="none"></path>
+
+          <polyline
+            points={polyline}
+            fill="none"
+            stroke="var(--chart-line)"
+            stroke-width={compact ? 1.4 : 1.6}
+            stroke-linejoin="miter"
+          >
+          </polyline>
+
+          <g aria-hidden="true">
+            {
+              coords.map(([x, y], index) => (
+                <rect
+                  x={round(x - (index === lastIndex ? 3.2 : 2.2))}
+                  y={round(y - (index === lastIndex ? 3.2 : 2.2))}
+                  width={index === lastIndex ? 6.4 : 4.4}
+                  height={index === lastIndex ? 6.4 : 4.4}
+                  fill={index === lastIndex ? 'var(--chart-line)' : 'var(--surface)'}
+                  stroke="var(--chart-line)"
+                  stroke-width="1.1"
+                />
+              ))
+            }
+          </g>
+
+          {
+            !compact && (
+              <g aria-hidden="true">
+                {points.map((_, index) => (
+                  <line
+                    x1={round(toX(index))}
+                    x2={round(toX(index))}
+                    y1={baseline}
+                    y2={baseline + 4}
+                    stroke="var(--border-strong)"
+                    stroke-width="1"
+                  />
+                ))}
+                {points.map((point, index) =>
+                  index % labelStep === 0 || index === lastIndex ? (
+                    <text
+                      x={round(toX(index))}
+                      y={height - 8}
+                      text-anchor={index === 0 ? 'start' : index === lastIndex ? 'end' : 'middle'}
+                    >
+                      {point.label}
+                    </text>
+                  ) : null,
+                )}
+              </g>
+            )
+          }
+        </svg>
+      </div>
+      <figcaption class="plot-caption">{caption}</figcaption>
+    </figure>
+  )
+}
+
+<style>
+  .plot-figure {
+    margin: 0;
+  }
+</style>
