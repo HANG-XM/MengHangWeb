@@ -2,7 +2,7 @@
 
 「夜航档案」风格的静态官网：周排名、月排名、活跃奖励、副组长任职与道具卡升级。
 版面以结构而非皮肤区分：桌面端左侧固定导航栏 + 右侧数据版面，首页是 1px 网格拼成的数据马赛克（不是卡片流），副组长任期用横向时间轴表达，三种道具卡并列展开。整体沿用发丝分隔线、缺角面板、衬线大号数字与斜线填充趋势图，不使用圆角卡片与渐变光晕。
-站点为纯静态输出（`dist/`），可直接部署到 Cloudflare Pages，无服务端、无数据库、无密钥；站内文案不展示数据文件名。
+站点为纯静态输出（`dist/`），通过 GitHub Actions 自动发布到 GitHub Pages，无服务端、无数据库、无密钥；站内文案不展示数据文件名。
 
 ## ⚠️ 数据安全提醒
 
@@ -16,7 +16,7 @@
 
 ## 环境要求
 
-- Node 22（见 `.nvmrc`；Cloudflare Pages 需设置 `NODE_VERSION=22`）
+- Node 22（见 `.nvmrc`）
 - npm
 
 ## 本地开发
@@ -31,8 +31,10 @@ npm run dev
 ## 数据更新
 
 1. 在 Excel 中修改 `Clan.xlsx` 并**保存**（公式需要已重算，构建会读取公式的缓存结果）；
-2. 提交并推送仓库；
-3. Cloudflare Pages 自动重新构建，站点数据随之更新。
+2. 执行 `npm run data:build`，生成/更新 `src/data/clan.generated.json`（仅含脱敏 ID）；
+3. 提交 `src/data/clan.generated.json` 并推送，GitHub Actions 用该 JSON 构建并发布。
+
+`Clan.xlsx` 只保留在本机，已在 `.gitignore` 中，不入库、不进 `dist/`；仓库与 CI 都不解析 xlsx。
 
 数据管线规则：
 
@@ -51,20 +53,17 @@ npm run dev
 | `npm run build` | 构建静态产物到 `dist/`（先构建数据） |
 | `npm run preview` | 本地预览 `dist/` |
 | `npm run check` | 构建数据 + Astro 类型检查 |
+| `npm run build:ci` | 跳过数据构建，直接用已提交的 JSON 构建（CI 使用） |
 
-生成的数据文件 `src/data/clan.generated.json` 已加入 `.gitignore`，每次构建重新生成。
+`src/data/clan.generated.json` 需要提交：CI 环境没有 `Clan.xlsx`，靠它完成构建。文件内只含脱敏 ID，构建时会做 ID 泄漏校验。
 
-## 部署到 Cloudflare Pages
+## 部署到 GitHub Pages
 
-- Framework preset：`Astro`（或 None）
-- Build command：`npm run build`
-- Output directory：`dist`
-- 环境变量：`NODE_VERSION=22`
-
-手动部署：执行 `npm run build`，然后把 `dist/` 上传到任意静态托管。
-
-可选域名：在 `src/data/site.config.ts` 中填写 `siteUrl`（例如 `https://clan.example.com`）。
-留空时页面不输出 canonical / OG / sitemap，避免虚假域名；填写后会自动生成 `/sitemap.xml`。
+- 站点地址：<https://hang-xm.github.io/MengHangWeb/>
+- 触发方式：推送到 `main` 后由 [`.github/workflows/static.yml`](.github/workflows/static.yml) 自动构建并发布（Pages 源需为 GitHub Actions）；
+- 流水线：`npm ci` → 校验 `src/data/clan.generated.json` 存在 → `npm run build:ci` → 上传 `dist/` → 部署；
+- 项目页部署在子路径 `/MengHangWeb/` 下，`astro.config.mjs` 已设置 `base`，站内链接统一经 `src/lib/url.ts` 的 `withBase()` 加前缀；
+- 手动发布：`npm run build` 后把 `dist/` 上传到任意静态托管（若托管在根域，把 `base` 改为 `/` 即可）。
 
 ## 目录结构
 
