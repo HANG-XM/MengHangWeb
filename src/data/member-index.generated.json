@@ -7,7 +7,7 @@
     "keyLengthBits": 256,
     "encoding": "base64url"
   },
-  "generatedAt": "2026-12-24T12:05:04.574Z",
+  "generatedAt": "2026-12-24T12:20:38.093Z",
   "members": [
     {
       "idKey": "hpOueE5aDvplc3nyuAmiHNv04zBUzEsE7DN3LBt_7lI",
@@ -162,7 +162,7 @@
           "sortDate": "2026-05-10",
           "periodLabel": "2026-05-10",
           "title": "担任副组长",
-          "detail": "卸任",
+          "detail": "任职开始",
           "familyWeekly": {
             "season": "2026上",
             "weekLabel": "第19周",
@@ -307,7 +307,7 @@
           "sortDate": "2026-04-12",
           "periodLabel": "2026-04-12",
           "title": "担任副组长",
-          "detail": "卸任",
+          "detail": "任职开始",
           "familyWeekly": {
             "season": "2026上",
             "weekLabel": "第15周",
@@ -397,7 +397,7 @@
           "sortDate": "2026-03-29",
           "periodLabel": "2026-03-29",
           "title": "担任副组长",
-          "detail": "卸任",
+          "detail": "任职开始",
           "familyWeekly": {
             "season": "2026上",
             "weekLabel": "第13周",
@@ -452,7 +452,7 @@
           "sortDate": "2026-03-01",
           "periodLabel": "2026-03-01",
           "title": "担任副组长",
-          "detail": "卸任",
+          "detail": "任职开始",
           "familyWeekly": {
             "season": "2026上",
             "weekLabel": "第9周",

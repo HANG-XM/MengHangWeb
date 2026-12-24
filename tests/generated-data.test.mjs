@@ -14,11 +14,11 @@ const memberRaw = await readFile(MEMBER_FILE, 'utf8');
 const memberIndex = JSON.parse(memberRaw);
 
 test('两个生成文件都不含完整成员 ID', () => {
-  assert.equal((raw.match(/\d{9,}/g) ?? []).length, 0, 'clan.generated.json 出现 9 位以上数字串');
+  assert.equal((raw.match(/\d{8,}/g) ?? []).length, 0, 'clan.generated.json 出现 8 位以上数字串');
   assert.equal(
-    (memberRaw.match(/\d{9,}/g) ?? []).length,
+    (memberRaw.match(/\d{8,}/g) ?? []).length,
     0,
-    'member-index.generated.json 出现 9 位以上数字串',
+    'member-index.generated.json 出现 8 位以上数字串',
   );
 });
 

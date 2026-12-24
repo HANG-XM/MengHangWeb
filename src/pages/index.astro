@@ -54,8 +54,10 @@ const cardNote = cardTotalsNote;
 
     <div class="mosaic">
       <section class="tile t-hero">
-        <h1 class="wordmark reveal">梦杭家族</h1>
-        <p class="tagline reveal" style="--d:0.06s">记录并肩，见证荣誉</p>
+        <div class="hero-lockup reveal">
+          <h1 class="wordmark">梦杭家族</h1>
+          <p class="tagline">记录并肩，见证荣誉</p>
+        </div>
         <div class="hero-actions reveal" style="--d:0.12s">
           <a class="btn btn-primary" href={withBase('/rankings')}>
             查看排名档案
@@ -248,7 +250,6 @@ const cardNote = cardTotalsNote;
     grid-row: span 2;
     padding: 26px 28px 24px;
     justify-content: center;
-    gap: 14px;
   }
 
   .t-latest {
@@ -306,11 +307,17 @@ const cardNote = cardTotalsNote;
     flex: 0 0 36px;
   }
 
+  .hero-lockup {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }
+
   .hero-actions {
     display: flex;
     flex-wrap: wrap;
-    gap: 10px;
-    margin-top: 2px;
+    gap: 12px;
+    margin-top: clamp(24px, 3vw, 32px);
   }
 
   /* 最新一期 */

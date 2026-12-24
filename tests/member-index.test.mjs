@@ -121,6 +121,19 @@ test('同一 ID 合并任职与奖励，按日期倒序，同日任职优先', (
   assert.equal(member.timeline[2].familyMonthly.rank, 43);
 });
 
+test('曾任成员的开始事件详情不是「卸任」', () => {
+  const facts = [
+    { id: '188233985', kind: 'deputy', name: 'Ax50啊风', status: '卸任', isCurrent: false, startDate: '2026-04-12', endDate: '2026-05-03', tenureDays: 21, sourceRow: 16 },
+  ];
+  const member = buildMemberIndex(facts, weekly, monthly).members[0];
+  const start = member.timeline.find((event) => event.type === 'deputy-start');
+  const end = member.timeline.find((event) => event.type === 'deputy-end');
+
+  assert.equal(start.detail, '任职开始');
+  assert.notEqual(start.detail, '卸任');
+  assert.equal(end.detail, '任期 21 天');
+});
+
 test('同一天的事件：任职排在活跃奖励之前', () => {
   const facts = [
     { id: '20367857', kind: 'deputy', name: 'TDZ阿蒙', status: '在任', isCurrent: true, startDate: '2026-12-14', endDate: null, tenureDays: null, sourceRow: 14 },

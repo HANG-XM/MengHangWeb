@@ -1,5 +1,5 @@
 # 构建并部署梦杭家族官网到 GitHub Pages
-# 仓库不包含 Clan.xlsx：CI 直接使用已提交的 src/data/clan.generated.json 构建静态页面。
+# 仓库不包含 Clan.xlsx：CI 直接使用已提交的 clan.generated.json 与 member-index.generated.json 构建静态页面。
 name: Deploy static content to Pages
 
 on:

@@ -1,8 +1,9 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import memberIndex from '../data/member-index.generated.json';
+import { toInlineJson } from '../lib/inline-json.mjs';
 
-const indexJson = JSON.stringify(memberIndex);
+const indexJson = toInlineJson(memberIndex);
 ---
 
 <BaseLayout title="成员检索" description="按完整成员 ID 检索家族档案记录。">
@@ -12,9 +13,9 @@ const indexJson = JSON.stringify(memberIndex);
     </div>
   </header>
 
-  <section class="sec">
-    <div class="page">
-      <form class="search-form" data-search-form novalidate>
+  <section class="sec search-section">
+    <div class="page search-page">
+      <form class="search-console" data-search-form novalidate>
         <label class="search-label" for="member-id-input">成员 ID</label>
         <div class="search-row">
           <input
@@ -27,7 +28,7 @@ const indexJson = JSON.stringify(memberIndex);
             placeholder="输入完整成员 ID"
             aria-describedby="search-hint"
           />
-          <button class="btn btn-primary" type="submit">检索</button>
+          <button class="btn btn-primary search-submit" type="submit">检索</button>
         </div>
         <p class="search-hint" id="search-hint">仅在本机校验，不保存输入。</p>
       </form>
@@ -39,6 +40,8 @@ const indexJson = JSON.stringify(memberIndex);
   <script type="application/json" id="member-index-data" set:html={indexJson}></script>
 
   <script>
+    type WeeklyRef = { season: string; weekLabel: string; rank: number | null } | null;
+    type MonthlyRef = { year: number | null; monthLabel: string; rank: number | null } | null;
     type MemberIndex = {
       kdf: { iterations: number; salt: string; hash: string; keyLengthBits: number };
       members: {
@@ -58,8 +61,8 @@ const indexJson = JSON.stringify(memberIndex);
           periodLabel: string;
           title: string;
           detail: string;
-          familyWeekly: { season: string; weekLabel: string; rank: number | null } | null;
-          familyMonthly: { year: number | null; monthLabel: string; rank: number | null } | null;
+          familyWeekly: WeeklyRef;
+          familyMonthly: MonthlyRef;
         }[];
       }[];
     };
@@ -98,270 +101,532 @@ const indexJson = JSON.stringify(memberIndex);
       return toBase64Url(new Uint8Array(bits));
     }
 
-    function addText(parent: HTMLElement, tag: string, className: string, text: string) {
+    function el<K extends keyof HTMLElementTagNameMap>(
+      tag: K,
+      className?: string,
+      text?: string,
+    ): HTMLElementTagNameMap[K] {
       const node = document.createElement(tag);
-      node.className = className;
-      node.textContent = text;
-      parent.appendChild(node);
+      if (className) node.className = className;
+      if (typeof text === 'string') node.textContent = text;
       return node;
     }
 
-    function rankText(
+    function rankBadge(
       label: string,
-      ref: { rank: number | null; season?: string; weekLabel?: string; year?: number | null; monthLabel?: string } | null,
+      ref: WeeklyRef | MonthlyRef,
       kind: 'week' | 'month',
-    ): string {
-      if (!ref) return `${label} 未归档`;
-      const rank = typeof ref.rank === 'number' ? `第 ${ref.rank} 名` : '名次待核对';
+    ): HTMLElement {
+      const badge = el('span', ref ? 'rank-badge' : 'rank-badge is-missing');
+      badge.appendChild(el('span', 'rank-label', label));
+      if (!ref) {
+        badge.appendChild(el('span', 'rank-value', '未归档'));
+        return badge;
+      }
       const period =
         kind === 'week'
-          ? `${ref.season ?? ''} ${ref.weekLabel ?? ''}`.trim()
-          : `${ref.year === null || ref.year === undefined ? '年份待核对' : `${ref.year}年`}${ref.monthLabel ?? ''}`;
-      return `${label} ${period} · ${rank}`;
+          ? `${(ref as { season: string }).season} ${(ref as { weekLabel: string }).weekLabel}`
+          : `${(ref as { year: number | null }).year === null ? '年份待核对' : `${(ref as { year: number }).year}年`}${
+              (ref as { monthLabel: string }).monthLabel
+            }`;
+      badge.appendChild(el('span', 'rank-period mono', period));
+      badge.appendChild(
+        el('span', 'rank-value mono', typeof ref.rank === 'number' ? `#${ref.rank}` : '待核对'),
+      );
+      return badge;
     }
 
     function renderMember(member: MemberIndex['members'][number]) {
       if (!result) return;
-      result.replaceChildren();
 
-      const head = document.createElement('div');
-      head.className = 'member-head';
-      addText(head, 'h2', 'member-name', member.name);
-      const meta = `ID ${member.idMasked ?? '待核对'} · ${member.summary.statusLabel}`;
-      addText(head, 'p', 'member-meta mono', meta);
+      const card = el('article', 'member-card');
+
+      const head = el('div', 'member-head');
+      head.appendChild(el('span', 'member-seal', member.name.slice(0, 1)));
+      const identity = el('div', 'member-identity');
+      identity.appendChild(el('h2', 'member-name', member.name));
+
+      const meta = el('p', 'member-meta');
+      meta.appendChild(el('span', 'mono', `ID ${member.idMasked ?? '待核对'}`));
+      const statusClass =
+        member.summary.statusLabel === '在任副组长'
+          ? 'member-status is-current'
+          : 'member-status';
+      meta.appendChild(el('span', statusClass, member.summary.statusLabel));
+      identity.appendChild(meta);
+
       if (member.aliases.length > 0) {
-        addText(head, 'p', 'member-meta mono', `曾用名 ${member.aliases.join('、')}`);
+        identity.appendChild(el('p', 'member-alias mono', `曾用名 ${member.aliases.join('、')}`));
       }
+      head.appendChild(identity);
+      card.appendChild(head);
 
-      const stats = document.createElement('dl');
-      stats.className = 'member-stats';
+      const stats = el('dl', 'member-stats');
       const stat = (label: string, value: string) => {
-        const item = document.createElement('div');
-        addText(item, 'dt', 'stat-label', label);
-        addText(item, 'dd', 'stat-value mono', value);
+        const item = el('div', 'stat');
+        item.appendChild(el('dt', 'stat-label', label));
+        item.appendChild(el('dd', 'stat-value mono', value));
         stats.appendChild(item);
       };
       stat('活跃奖励', `${member.summary.rewardCount} 次`);
       stat('任职段数', `${member.summary.deputyTermCount} 段`);
-      stat(
-        '记录范围',
-        member.summary.firstRecordDate && member.summary.lastRecordDate
-          ? `${member.summary.firstRecordDate} 至 ${member.summary.lastRecordDate}`
-          : '待核对',
-      );
-      head.appendChild(stats);
-      result.appendChild(head);
 
-      const list = document.createElement('ol');
-      list.className = 'timeline';
+      const rangeItem = el('div', 'stat');
+      rangeItem.appendChild(el('dt', 'stat-label', '记录起始范围'));
+      const rangeValue = el('dd', 'stat-value mono');
+      if (member.summary.firstRecordDate && member.summary.lastRecordDate) {
+        rangeValue.appendChild(el('span', 'date-part', member.summary.firstRecordDate));
+        rangeValue.appendChild(el('span', 'stat-sep', '—'));
+        rangeValue.appendChild(el('span', 'date-part', member.summary.lastRecordDate));
+      } else {
+        rangeValue.textContent = '待核对';
+      }
+      rangeItem.appendChild(rangeValue);
+      stats.appendChild(rangeItem);
+      card.appendChild(stats);
+
+      const list = el('ol', 'timeline');
       member.timeline.forEach((event) => {
-        const item = document.createElement('li');
-        item.className = 'tl-item';
-        const top = document.createElement('div');
-        top.className = 'tl-top';
-        addText(top, 'span', 'tl-date mono', event.periodLabel);
-        addText(top, 'span', 'tl-title', event.title);
-        addText(top, 'span', 'tl-detail mono', event.detail);
-        item.appendChild(top);
+        const item = el('li', 'tl-item');
+        item.appendChild(el('span', 'tl-date mono', event.periodLabel));
 
-        const ranks = document.createElement('div');
-        ranks.className = 'tl-ranks';
-        addText(ranks, 'span', 'tl-rank', rankText('家族周排名', event.familyWeekly, 'week'));
-        if (event.type !== 'reward') {
-          addText(ranks, 'span', 'tl-rank', rankText('家族月排名', event.familyMonthly, 'month'));
+        const body = el('div', 'tl-body');
+        const line = el('div', 'tl-line');
+        line.appendChild(el('span', 'tl-title', event.title));
+        if (event.type === 'reward') {
+          line.appendChild(el('span', 'tag-reward mono', event.detail));
+        } else {
+          line.appendChild(el('span', 'tl-detail mono', event.detail));
         }
-        item.appendChild(ranks);
+        body.appendChild(line);
+
+        const ranks = el('div', 'tl-ranks');
+        ranks.appendChild(rankBadge('家族周排名', event.familyWeekly, 'week'));
+        if (event.type !== 'reward') {
+          ranks.appendChild(rankBadge('家族月排名', event.familyMonthly, 'month'));
+        }
+        body.appendChild(ranks);
+        item.appendChild(body);
         list.appendChild(item);
       });
-      result.appendChild(list);
+      card.appendChild(list);
+
+      result.replaceChildren(card);
     }
 
-    function showMessage(text: string) {
+    function showPlaceholder() {
       if (!result) return;
-      result.replaceChildren();
-      addText(result, 'p', 'search-message', text);
+      const box = el('div', 'search-placeholder');
+      box.innerHTML =
+        '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true">' +
+        '<rect x="8" y="6" width="32" height="36"></rect>' +
+        '<path d="M15 16h18M15 23h18M15 30h11"></path>' +
+        '</svg>';
+      box.appendChild(el('p', 'search-placeholder-text', '输入完整成员 ID 查看档案'));
+      result.replaceChildren(box);
     }
+
+    function showMessage(text: string, tone: 'pending' | 'empty' | 'error' = 'pending') {
+      if (!result) return;
+      result.replaceChildren(el('p', `search-message is-${tone}`, text));
+    }
+
+    showPlaceholder();
 
     form?.addEventListener('submit', async (event) => {
       event.preventDefault();
       const normalized = (input?.value ?? '').normalize('NFKC').trim();
       if (!/^\d+$/.test(normalized)) {
-        showMessage('请输入完整数字 ID');
+        showMessage('请输入完整数字 ID', 'error');
         return;
       }
-      if (!crypto.subtle) {
-        showMessage('当前环境不支持安全检索，请通过 HTTPS 访问。');
+      if (!globalThis.crypto?.subtle) {
+        showMessage('当前环境不支持安全检索，请通过 HTTPS 访问。', 'error');
         return;
       }
-      showMessage('正在本机校验…');
+      showMessage('检索中…', 'pending');
       try {
         const idKey = await computeIdKey(normalized);
         const member = index.members.find((item) => item.idKey === idKey);
         if (!member) {
-          showMessage('未找到对应档案，请核对完整 ID');
+          showMessage('未找到对应档案，请核对完整 ID', 'empty');
           return;
         }
         renderMember(member);
       } catch {
-        showMessage('本机校验失败，请重试。');
+        showMessage('本机校验失败，请重试。', 'error');
       }
     });
   </script>
 </BaseLayout>
 
-<style>
-  .search-form {
+<style is:global>
+  /* 结果区由脚本动态创建，需全局样式并统一挂在 .search-page 命名空间下 */
+  .search-section {
+    margin-top: 0;
+    padding-top: 0;
+  }
+
+  .search-page .search-head {
+    margin-bottom: 24px;
+  }
+
+  .search-page .search-console {
     display: flex;
     flex-direction: column;
-    gap: 10px;
-    max-width: 520px;
-    padding-bottom: 22px;
+    gap: 9px;
+    max-width: 620px;
+    padding-bottom: 20px;
     border-bottom: 1px solid var(--border);
   }
 
-  .search-label {
+  .search-page .search-label {
     font-size: 0.72rem;
     letter-spacing: 0.1em;
     color: var(--text-dim);
   }
 
-  .search-row {
+  .search-page .search-row {
     display: flex;
     flex-wrap: wrap;
     gap: 10px;
   }
 
-  .search-input {
-    flex: 1 1 190px;
+  .search-page .search-input {
+    flex: 1 1 200px;
     min-width: 0;
-    padding: 10px 12px;
+    height: 44px;
+    padding: 0 12px;
     border: 1px solid var(--border-strong);
     background: var(--surface);
     color: var(--text);
     font-family: var(--font-mono);
     font-size: 0.9rem;
-    letter-spacing: 0.04em;
+    letter-spacing: 0.06em;
   }
 
-  .search-input::placeholder {
+  .search-page .search-input::placeholder {
     color: var(--text-faint);
     letter-spacing: 0.02em;
   }
 
-  .search-hint {
-    font-size: 0.7rem;
+  .search-page .search-submit {
+    height: 44px;
+    min-height: 44px;
+  }
+
+  .search-page .search-hint {
+    font-size: 0.68rem;
     letter-spacing: 0.02em;
     color: var(--text-faint);
   }
 
-  .search-result {
-    margin-top: 22px;
+  .search-page .search-result {
+    margin-top: 24px;
   }
 
-  .search-message {
-    font-size: 0.9rem;
+  .search-page .search-placeholder {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    padding: 40px 0 44px;
+    border: 1px solid var(--border);
+    color: var(--text-faint);
+  }
+
+  .search-page .search-placeholder svg {
+    width: 44px;
+    height: 44px;
+    opacity: 0.75;
+  }
+
+  .search-page .search-placeholder-text {
+    font-size: 0.78rem;
+    letter-spacing: 0.02em;
+  }
+
+  .search-page .search-message {
+    margin-top: 18px;
+    font-size: 0.88rem;
     color: var(--text-dim);
   }
 
-  .member-head {
-    padding-bottom: 16px;
-    border-bottom: 1px solid var(--border);
+  .search-page .search-message.is-pending {
+    color: var(--text-faint);
   }
 
-  .member-name {
-    font-family: var(--font-serif);
-    font-size: clamp(1.5rem, 3vw, 1.9rem);
-    font-weight: 600;
-    letter-spacing: 0.01em;
+  .search-page .search-message.is-empty,
+  .search-page .search-message.is-error {
+    padding: 16px 18px;
+    border: 1px solid var(--border-strong);
+    border-left: 2px solid var(--gold);
+    background: var(--surface);
     color: var(--text);
   }
 
-  .member-meta {
-    margin-top: 6px;
+  /* ------------------------------ 档案头 ------------------------------ */
+
+  .search-page .member-card {
+    border-top: 1px solid var(--border-strong);
+  }
+
+  .search-page .member-head {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 20px 0 18px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .search-page .member-seal {
+    display: grid;
+    place-items: center;
+    width: 52px;
+    height: 52px;
+    flex: 0 0 52px;
+    border: 1px solid var(--border-strong);
+    font-family: var(--font-serif);
+    font-size: 1.5rem;
+    line-height: 1;
+    color: var(--gold-text);
+    background: var(--surface);
+  }
+
+  .search-page .member-identity {
+    min-width: 0;
+  }
+
+  .search-page .member-name {
+    font-family: var(--font-serif);
+    font-size: clamp(1.6rem, 3.4vw, 1.9rem);
+    font-weight: 600;
+    line-height: 1.2;
+    color: var(--text);
+    word-break: break-word;
+  }
+
+  .search-page .member-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+    margin-top: 7px;
     font-size: 0.72rem;
     letter-spacing: 0.04em;
     color: var(--text-faint);
   }
 
-  .member-stats {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px 30px;
-    margin-top: 14px;
+  .search-page .member-status {
+    padding: 1px 8px;
+    border: 1px solid var(--border-strong);
+    font-size: 0.68rem;
+    letter-spacing: 0.06em;
+    color: var(--text-dim);
   }
 
-  .member-stats div {
-    display: flex;
-    align-items: baseline;
-    gap: 8px;
+  .search-page .member-status.is-current {
+    border-color: var(--gold-line, var(--gold));
+    background: var(--gold-soft);
+    color: var(--gold-text);
   }
 
-  .stat-label {
-    font-size: 0.7rem;
+  .search-page .member-alias {
+    margin-top: 5px;
+    font-size: 0.68rem;
+    color: var(--text-faint);
+  }
+
+  /* ------------------------------ 指标带 ------------------------------ */
+
+  .search-page .member-stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    border-bottom: 1px solid var(--border);
+  }
+
+  .search-page .member-stats .stat {
+    padding: 14px 18px 14px 0;
+    border-right: 1px solid var(--border);
+  }
+
+  .search-page .member-stats .stat:last-child {
+    border-right: 0;
+  }
+
+  .search-page .stat-label {
+    font-size: 0.68rem;
     letter-spacing: 0.06em;
     color: var(--text-faint);
   }
 
-  .stat-value {
-    font-size: 0.86rem;
-    color: var(--text);
-  }
-
-  .timeline {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-  }
-
-  .tl-item {
-    padding: 14px 0 14px 16px;
-    border-bottom: 1px solid var(--border);
-    border-left: 1px solid var(--border-strong);
-  }
-
-  .tl-top {
+  .search-page .stat-value {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
-    gap: 4px 14px;
-  }
-
-  .tl-date {
-    font-size: 0.7rem;
-    letter-spacing: 0.03em;
-    color: var(--text-faint);
-  }
-
-  .tl-title {
+    gap: 2px 8px;
+    margin-top: 5px;
     font-size: 0.92rem;
+    letter-spacing: 0.02em;
     color: var(--text);
   }
 
-  .tl-detail {
-    font-size: 0.72rem;
-    color: var(--text-dim);
+  .search-page .date-part {
+    white-space: nowrap;
   }
 
-  .tl-ranks {
+  .search-page .stat-sep {
+    color: var(--text-faint);
+  }
+
+  /* ------------------------------ 时间线 ------------------------------ */
+
+  .search-page .timeline {
+    position: relative;
+    list-style: none;
+    margin: 0;
+    padding: 6px 0 0 0;
+  }
+
+  .search-page .timeline::before {
+    content: '';
+    position: absolute;
+    top: 6px;
+    bottom: 18px;
+    left: 4px;
+    width: 1px;
+    background: var(--border-strong);
+  }
+
+  .search-page .tl-item {
+    position: relative;
+    display: grid;
+    grid-template-columns: 120px minmax(0, 1fr);
+    gap: 4px 20px;
+    padding: 14px 0 14px 22px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .search-page .tl-item::before {
+    content: '';
+    position: absolute;
+    left: 1px;
+    top: 20px;
+    width: 7px;
+    height: 7px;
+    background: var(--bg);
+    border: 1px solid var(--gold);
+  }
+
+  .search-page .tl-date {
+    font-size: 0.7rem;
+    letter-spacing: 0.02em;
+    color: var(--text-faint);
+    padding-top: 2px;
+  }
+
+  .search-page .tl-body {
+    min-width: 0;
+  }
+
+  .search-page .tl-line {
     display: flex;
     flex-wrap: wrap;
-    gap: 4px 18px;
-    margin-top: 7px;
+    align-items: baseline;
+    gap: 6px 12px;
   }
 
-  .tl-rank {
-    font-size: 0.76rem;
-    letter-spacing: 0.01em;
+  .search-page .tl-title {
+    font-size: 0.94rem;
+    color: var(--text);
+  }
+
+  .search-page .tl-detail {
+    font-size: 0.7rem;
     color: var(--text-dim);
   }
 
-  @media (max-width: 560px) {
-    .search-input {
+  .search-page .tag-reward {
+    padding: 1px 8px;
+    border: 1px solid var(--border-strong);
+    font-size: 0.68rem;
+    letter-spacing: 0.02em;
+    color: var(--text-dim);
+  }
+
+  .search-page .tl-ranks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    margin-top: 8px;
+  }
+
+  .search-page .rank-badge {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 8px;
+    padding: 5px 10px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+  }
+
+  .search-page .rank-label {
+    font-size: 0.66rem;
+    letter-spacing: 0.04em;
+    color: var(--text-faint);
+  }
+
+  .search-page .rank-period {
+    font-size: 0.7rem;
+    color: var(--text-dim);
+  }
+
+  .search-page .rank-value {
+    font-family: var(--font-serif);
+    font-size: 0.98rem;
+    letter-spacing: 0.02em;
+    color: var(--gold-text);
+  }
+
+  .search-page .rank-badge.is-missing {
+    border-style: dashed;
+    background: transparent;
+  }
+
+  .search-page .rank-badge.is-missing .rank-value {
+    font-family: var(--font-sans);
+    font-size: 0.7rem;
+    color: var(--text-faint);
+  }
+
+  @media (max-width: 640px) {
+    .search-page .search-input {
       flex: 1 1 100%;
     }
 
-    .search-row .btn {
+    .search-page .search-submit {
       width: 100%;
+    }
+
+    .search-page .member-head {
+      align-items: flex-start;
+    }
+
+    .search-page .member-stats {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .search-page .member-stats .stat:nth-child(2) {
+      border-right: 0;
+    }
+
+    .search-page .member-stats .stat:nth-child(-n + 2) {
+      border-bottom: 1px solid var(--border);
+    }
+
+    .search-page .tl-item {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 6px;
     }
   }
 </style>

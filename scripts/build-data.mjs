@@ -1119,7 +1119,7 @@ export function buildMemberIndex(facts, weekly, monthly, generatedAt = new Date(
           sortDate: fact.startDate ?? null,
           periodLabel: fact.startDate ?? '日期待核对',
           title: '担任副组长',
-          detail: fact.isCurrent ? '在任' : fact.status || '已卸任',
+          detail: fact.isCurrent ? '在任' : '任职开始',
           familyWeekly: findWeeklyForDate(weekly, fact.startDate),
           familyMonthly: findMonthlyForDate(monthly, yearOf(fact.startDate), monthOf(fact.startDate)),
         });

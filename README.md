@@ -85,14 +85,19 @@ npm run dev
 Clan.xlsx                    唯一数据源（本机保留，已在 .gitignore 中忽略）
 scripts/build-data.mjs       数据管线：xlsx → JSON + 告警（纯函数可被测试导入）
 tests/build-data.test.mjs    数据解析单测（node:test，不读写真实表格）
+tests/member-index.test.mjs  成员索引单测（idKey 向量、WebCrypto 等价、日期匹配、合并与排序）
+tests/generated-data.test.mjs 生成产物校验（无完整 ID、无明文字段、时间线有序）
+tests/contrast.test.mjs      主题对比度校验（WCAG AA）
+tests/inline-json.test.mjs   内联 JSON 转义校验
 .github/workflows/static.yml GitHub Pages 构建与发布
 src/data/site.config.ts      站点配置（站名、描述、siteUrl）
 src/data/clan.generated.json 构建产物，需提交给 CI 使用
 src/data/member-index.generated.json 成员检索索引（仅 idKey + idMasked），同样需提交
-src/lib/                     类型、数据读取辅助、等级范围计算、withBase
+src/lib/                     类型、数据读取辅助、等级范围计算、withBase、内联 JSON 转义
 src/components/              左栏导航、页脚、主题切换、趋势图
 src/layouts/BaseLayout.astro 语义化骨架、主题首绘脚本、SEO
-src/pages/                   首页 / rankings / rewards / leaders / cards / 404
+src/pages/                   首页 / rankings / rewards / leaders / cards / search / 404
+src/pages/search.astro       成员检索页（表单 + WebCrypto 校验 + 档案时间线）
 src/styles/global.css        设计 token（深色 + 浅色）与通用样式
 public/                      favicon 与 robots.txt（robots 随产物发布到子路径）
 ```

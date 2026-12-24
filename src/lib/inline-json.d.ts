@@ -1,0 +1,1 @@
+export function toInlineJson(value: unknown): string;
