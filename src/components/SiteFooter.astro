@@ -1,9 +1,9 @@
 ---
-import { groupTitle, latestMonthly, latestRewardGroup, latestWeekly, weekText } from '../lib/clan';
+import { groupTitle, latestMonthly, latestRewardGroup, latestWeekly, weekText, yearText } from '../lib/clan';
 
 const parts: string[] = [];
 if (latestWeekly) parts.push(`周榜 ${latestWeekly.season} ${weekText(latestWeekly)}`);
-if (latestMonthly) parts.push(`月榜 ${latestMonthly.year}年${latestMonthly.monthLabel}`);
+if (latestMonthly) parts.push(`月榜 ${yearText(latestMonthly.year)}${latestMonthly.monthLabel}`);
 if (latestRewardGroup) parts.push(`奖励 ${groupTitle(latestRewardGroup)}`);
 const period = parts.length > 0 ? parts.join(' · ') : '暂无记录';
 ---

@@ -1,6 +1,6 @@
 ---
 import { navItems } from '../data/site.config';
-import { latestMonthly, latestWeekly, weekText, weeklyRangeLabel } from '../lib/clan';
+import { latestMonthly, latestWeekly, weekText, weeklyRangeLabel, yearText } from '../lib/clan';
 import { withBase } from '../lib/url';
 import ThemeToggle from './ThemeToggle.astro';
 
@@ -28,7 +28,6 @@ const isActive = (href: string) => {
             <a class="nav-item" href={withBase(item.href)} aria-current={isActive(item.href) ? 'page' : undefined}>
               <span class="nav-idx" aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
               <span class="nav-label">{item.label}</span>
-              <span class="nav-en" aria-hidden="true">{item.en}</span>
             </a>
           </li>
         ))
@@ -50,7 +49,7 @@ const isActive = (href: string) => {
         <p class="rail-meta-sub">暂无记录</p>
       )
     }
-    {latestMonthly && <p class="rail-meta-sub">月榜 {latestMonthly.year}年{latestMonthly.monthLabel}</p>}
+    {latestMonthly && <p class="rail-meta-sub">月榜 {yearText(latestMonthly.year)}{latestMonthly.monthLabel}</p>}
   </div>
 
   <div class="rail-foot">

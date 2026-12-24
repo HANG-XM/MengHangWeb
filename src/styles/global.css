@@ -37,7 +37,6 @@
   --maxw: 1180px;
   --rail-w: 232px;
   --gap: clamp(18px, 2.4vw, 30px);
-  --cut: 16px;
 
   --font-sans: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Source Han Sans SC",
     "Noto Sans CJK SC", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
@@ -306,7 +305,7 @@ svg {
 
 .nav-item {
   display: grid;
-  grid-template-columns: 20px minmax(0, 1fr) auto;
+  grid-template-columns: 20px minmax(0, 1fr);
   align-items: baseline;
   gap: 8px;
   padding: 9px 8px 9px 11px;
@@ -332,22 +331,10 @@ svg {
   letter-spacing: 0.08em;
 }
 
-.nav-en {
-  font-family: var(--font-mono);
-  font-size: 0.5rem;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--text-faint);
-}
-
 .nav-item[aria-current="page"] {
   color: var(--text);
   border-left-color: var(--gold);
   background: linear-gradient(90deg, var(--gold-soft), transparent 78%);
-}
-
-.nav-item[aria-current="page"] .nav-en {
-  color: var(--gold-text);
 }
 
 .rail-meta {
@@ -360,9 +347,8 @@ svg {
 
 .rail-meta-label {
   font-family: var(--font-mono);
-  font-size: 0.54rem;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
+  font-size: 0.68rem;
+  letter-spacing: 0.12em;
   color: var(--text-faint);
 }
 
@@ -375,8 +361,8 @@ svg {
 
 .rail-meta-sub {
   font-family: var(--font-mono);
-  font-size: 0.62rem;
-  letter-spacing: 0.04em;
+  font-size: 0.68rem;
+  letter-spacing: 0.03em;
   line-height: 1.7;
   color: var(--text-dim);
 }
@@ -391,10 +377,9 @@ svg {
 
 .rail-note {
   margin-left: auto;
-  font-family: var(--font-mono);
-  font-size: 0.54rem;
-  line-height: 1.6;
-  letter-spacing: 0.08em;
+  font-family: var(--font-sans);
+  font-size: 0.66rem;
+  line-height: 1.5;
   color: var(--text-faint);
   text-align: right;
 }
@@ -543,8 +528,8 @@ svg {
 
 .footer-stamp {
   font-family: var(--font-mono);
-  font-size: 0.62rem;
-  letter-spacing: 0.14em;
+  font-size: 0.7rem;
+  letter-spacing: 0.06em;
   white-space: nowrap;
 }
 
@@ -600,29 +585,15 @@ svg {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-family: var(--font-mono);
-  font-size: 0.62rem;
-  letter-spacing: 0.1em;
+  font-family: var(--font-sans);
+  font-size: 0.68rem;
+  letter-spacing: 0.04em;
   color: var(--text-faint);
   text-decoration: none;
 }
 
 .link-arrow:hover {
   color: var(--gold-text);
-}
-
-/* ------------------------------ 缺角面板 ----------------------------- */
-
-.plate {
-  padding: 1px;
-  background: var(--border-strong);
-  clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, 0 100%);
-}
-
-.plate-inner {
-  height: 100%;
-  background: var(--surface);
-  clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, 0 100%);
 }
 
 /* ------------------------------- 数据格 ------------------------------ */
@@ -654,11 +625,10 @@ svg {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  font-family: var(--font-mono);
-  font-size: 0.56rem;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  color: var(--text-faint);
+  font-family: var(--font-sans);
+  font-size: 0.7rem;
+  letter-spacing: 0.1em;
+  color: var(--text-dim);
 }
 
 .tile-label::before {
@@ -702,9 +672,9 @@ svg {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  font-family: var(--font-mono);
-  font-size: 0.6rem;
-  letter-spacing: 0.12em;
+  font-family: var(--font-sans);
+  font-size: 0.68rem;
+  letter-spacing: 0.06em;
   line-height: 1.6;
   color: var(--text-faint);
   white-space: nowrap;
@@ -750,21 +720,20 @@ svg {
 .sheet-table caption {
   padding: 0 0 12px;
   text-align: left;
-  font-family: var(--font-mono);
-  font-size: 0.64rem;
-  letter-spacing: 0.08em;
+  font-family: var(--font-sans);
+  font-size: 0.7rem;
+  letter-spacing: 0.04em;
   color: var(--text-faint);
 }
 
 .sheet-table th {
   padding: 9px 14px 11px;
   text-align: left;
-  font-family: var(--font-mono);
-  font-size: 0.58rem;
+  font-family: var(--font-sans);
+  font-size: 0.68rem;
   font-weight: 500;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--text-faint);
+  letter-spacing: 0.08em;
+  color: var(--text-dim);
   border-bottom: 1px solid var(--border-strong);
   white-space: nowrap;
   background: var(--bg);
@@ -867,8 +836,8 @@ svg {
 
 .plot text {
   font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: 0.04em;
+  font-size: 11px;
+  letter-spacing: 0.02em;
   fill: var(--chart-mute);
 }
 
@@ -914,17 +883,17 @@ svg {
 }
 
 .sec-note {
-  font-family: var(--font-mono);
-  font-size: 0.62rem;
-  letter-spacing: 0.08em;
+  font-family: var(--font-sans);
+  font-size: 0.7rem;
+  letter-spacing: 0.04em;
   color: var(--text-faint);
 }
 
 .sec-link {
   margin-left: auto;
-  font-family: var(--font-mono);
-  font-size: 0.62rem;
-  letter-spacing: 0.1em;
+  font-family: var(--font-sans);
+  font-size: 0.7rem;
+  letter-spacing: 0.04em;
   color: var(--text-dim);
   text-decoration: none;
 }
@@ -955,9 +924,9 @@ svg {
   flex-wrap: wrap;
   gap: 6px 20px;
   margin-top: 16px;
-  font-family: var(--font-mono);
-  font-size: 0.64rem;
-  letter-spacing: 0.08em;
+  font-family: var(--font-sans);
+  font-size: 0.7rem;
+  letter-spacing: 0.04em;
   color: var(--text-faint);
 }
 
@@ -965,10 +934,9 @@ svg {
   display: inline-flex;
   align-items: center;
   gap: 12px;
-  font-family: var(--font-mono);
-  font-size: 0.6rem;
-  letter-spacing: 0.24em;
-  text-transform: uppercase;
+  font-family: var(--font-sans);
+  font-size: 0.68rem;
+  letter-spacing: 0.2em;
   color: var(--gold-text);
 }
 
@@ -997,25 +965,4 @@ svg {
   flex-wrap: wrap;
   align-items: center;
   gap: 12px;
-}
-
-.divider {
-  height: 1px;
-  background: var(--border);
-  border: 0;
-  margin: 0;
-}
-
-.with-rule {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-
-.with-rule::before {
-  content: "";
-  width: 34px;
-  height: 1px;
-  background: var(--gold);
-  flex: 0 0 34px;
 }

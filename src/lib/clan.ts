@@ -85,6 +85,11 @@ export function num(value: number | null | undefined): string {
   return typeof value === 'number' && Number.isFinite(value) ? numberFormatter.format(value) : '—';
 }
 
+/** 年份文案：null 时输出「年份待核对」，避免出现「null年」。 */
+export function yearText(year: number | null | undefined): string {
+  return typeof year === 'number' && Number.isFinite(year) ? `${year}年` : '年份待核对';
+}
+
 export function rankText(record: { rank: number | null; needsReview: boolean }): string {
   if (typeof record.rank === 'number') return num(record.rank);
   return '待核对';
@@ -145,11 +150,6 @@ export function groupTitle(group: RewardGroup): string {
   const year = group.year === null ? '年份待核对' : `${group.year}年`;
   const week = group.week === null ? '周次待核对' : `第${group.week}周`;
   return `${year} · ${week} · ${group.members.length}人`;
-}
-
-export function leaderTenure(record: LeaderRecord): string {
-  if (record.tenureDays === null) return '—';
-  return `${num(record.tenureDays)} 天`;
 }
 
 export const meta = clan.meta;

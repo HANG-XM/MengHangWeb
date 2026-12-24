@@ -7,9 +7,11 @@ import {
   monthlyTrend,
   rankText,
   rewardText,
+  weekText,
   weeklyFilters,
   weeklyRangeLabel,
   weeklyTrend,
+  yearText,
 } from '../lib/clan';
 
 const PAGE_SIZE = 12;
@@ -20,16 +22,16 @@ const filters = weeklyFilters();
 
 const weeklyChart = weeklyTrend(12);
 const weeklyPoints = weeklyChart.map((item) => ({
-  label: `${item.week}周`,
+  label: weekText(item),
   value: item.rank as number,
-  title: `${item.season} 第${item.week}周 · 名次 ${item.rank}`,
+  title: `${item.season} ${weekText(item)} · 名次 ${item.rank}`,
 }));
 
 const monthlyChart = monthlyTrend();
 const monthlyPoints = monthlyChart.map((item) => ({
-  label: `${item.year}/${item.month}`,
+  label: `${yearText(item.year).replace(/年$/, '')}/${item.monthLabel || '月份待核对'}`,
   value: item.rank as number,
-  title: `${item.year}年${item.monthLabel} · 名次 ${item.rank}`,
+  title: `${yearText(item.year)}${item.monthLabel} · 名次 ${item.rank}`,
 }));
 
 const chartValues = (list: { rank: number | null }[]) =>
@@ -37,6 +39,12 @@ const chartValues = (list: { rank: number | null }[]) =>
 
 const weeklyRange = chartValues(weeklyChart);
 const monthlyRangeValues = chartValues(monthlyChart);
+
+/** 名次范围文案：说明「最好 / 最差」，而不是时间顺序。 */
+const rankRangeText = (values: number[]) =>
+  values.length > 0
+    ? `最好名次 ${Math.min(...values)}，最差名次 ${Math.max(...values)}`
+    : '名次范围待核对';
 ---
 
 <BaseLayout
@@ -53,7 +61,7 @@ const monthlyRangeValues = chartValues(monthlyChart);
       <p class="page-meta">
         <span>周排名 {weekly.length} 条</span>
         <span>月排名 {monthly.length} 条</span>
-        <span>最新 {latestWeekly ? `${latestWeekly.season} ${latestWeekly.weekLabel}` : '暂无'}</span>
+        <span>最新 {latestWeekly ? `${latestWeekly.season} ${weekText(latestWeekly)}` : '暂无'}</span>
       </p>
     </div>
   </header>
@@ -75,7 +83,7 @@ const monthlyRangeValues = chartValues(monthlyChart);
         <TrendChart
           points={weeklyPoints}
           caption={`最近 ${weeklyChart.length} 期有效记录 · 越靠上名次越好 · 完整数据见下表`}
-          ariaLabel={`周排名趋势折线图，共 ${weeklyChart.length} 期，名次由 ${weeklyRange.length ? Math.max(...weeklyRange) : '—'} 到 ${weeklyRange.length ? Math.min(...weeklyRange) : '—'}，纵轴越靠上名次越好。`}
+          ariaLabel={`周排名趋势折线图，共 ${weeklyChart.length} 期，${rankRangeText(weeklyRange)}，纵轴越靠上名次越好。`}
         />
       </div>
 
@@ -140,7 +148,7 @@ const monthlyRangeValues = chartValues(monthlyChart);
                     </span>
                   </td>
                   <td class="mono" title={item.dateRange}>{weeklyRangeLabel(item)}</td>
-                  <td class="mono">{item.week === null ? item.weekLabel || '待核对' : `第${item.week}周`}</td>
+                  <td class="mono">{weekText(item)}</td>
                   <td class="col-rank">
                     <span class:list={['rank-num', { 'is-top': index === 0 }]}>{rankText(item)}</span>
                   </td>
@@ -178,7 +186,7 @@ const monthlyRangeValues = chartValues(monthlyChart);
         <TrendChart
           points={monthlyPoints}
           caption={`共 ${monthlyChart.length} 个有效月份 · 越靠上名次越好 · 完整数据见下表`}
-          ariaLabel={`月排名趋势折线图，共 ${monthlyChart.length} 个月份，名次由 ${monthlyRangeValues.length ? Math.max(...monthlyRangeValues) : '—'} 到 ${monthlyRangeValues.length ? Math.min(...monthlyRangeValues) : '—'}，纵轴越靠上名次越好。`}
+          ariaLabel={`月排名趋势折线图，共 ${monthlyChart.length} 个月份，${rankRangeText(monthlyRangeValues)}，纵轴越靠上名次越好。`}
         />
       </div>
 
@@ -232,15 +240,16 @@ const monthlyRangeValues = chartValues(monthlyChart);
     align-items: baseline;
     gap: 6px 16px;
     margin-bottom: 6px;
-    font-size: 0.78rem;
-    letter-spacing: 0.08em;
+    font-size: 0.82rem;
+    letter-spacing: 0.04em;
     color: var(--text);
   }
 
   .block-head .mono {
-    font-size: 0.62rem;
+    font-family: var(--font-sans);
+    font-size: 0.7rem;
     color: var(--text-faint);
-    letter-spacing: 0.1em;
+    letter-spacing: 0.02em;
   }
 
   .chips {
@@ -254,9 +263,9 @@ const monthlyRangeValues = chartValues(monthlyChart);
     background: transparent;
     color: var(--text-faint);
     padding: 2px 0 5px;
-    font-family: var(--font-mono);
-    font-size: 0.72rem;
-    letter-spacing: 0.06em;
+    font-family: var(--font-sans);
+    font-size: 0.74rem;
+    letter-spacing: 0.02em;
     cursor: pointer;
     border-bottom: 1px solid transparent;
   }
@@ -282,9 +291,9 @@ const monthlyRangeValues = chartValues(monthlyChart);
   }
 
   .filter-count {
-    font-family: var(--font-mono);
-    font-size: 0.64rem;
-    letter-spacing: 0.08em;
+    font-family: var(--font-sans);
+    font-size: 0.7rem;
+    letter-spacing: 0.02em;
     color: var(--text-faint);
   }
 
@@ -325,9 +334,9 @@ const monthlyRangeValues = chartValues(monthlyChart);
     background: transparent;
     padding: 0;
     color: var(--gold-text);
-    font-family: var(--font-mono);
-    font-size: 0.7rem;
-    letter-spacing: 0.1em;
+    font-family: var(--font-sans);
+    font-size: 0.74rem;
+    letter-spacing: 0.02em;
     cursor: pointer;
   }
 
@@ -343,8 +352,9 @@ const monthlyRangeValues = chartValues(monthlyChart);
   }
 
   .foot-note {
-    font-size: 0.62rem;
-    letter-spacing: 0.08em;
+    font-family: var(--font-sans);
+    font-size: 0.7rem;
+    letter-spacing: 0.02em;
     color: var(--text-faint);
   }
 

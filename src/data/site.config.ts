@@ -15,13 +15,12 @@ export const siteConfig = {
 export interface NavItem {
   href: string;
   label: string;
-  en: string;
 }
 
 export const navItems: NavItem[] = [
-  { href: '/', label: '首页', en: 'Index' },
-  { href: '/rankings', label: '排名', en: 'Rankings' },
-  { href: '/rewards', label: '活跃奖励', en: 'Rewards' },
-  { href: '/leaders', label: '副组长', en: 'Deputies' },
-  { href: '/cards', label: '卡牌升级', en: 'Cards' },
+  { href: '/', label: '首页' },
+  { href: '/rankings', label: '排名' },
+  { href: '/rewards', label: '活跃奖励' },
+  { href: '/leaders', label: '副组长' },
+  { href: '/cards', label: '卡牌升级' },
 ];

@@ -4,7 +4,11 @@ import { clan, currentLeaders, latestWeekly, num } from '../lib/clan';
 
 const records = clan.leaders.history;
 
-const parseDate = (value: string | null) => (value ? Date.parse(`${value}T00:00:00Z`) : null);
+const parseDate = (value: string | null) => {
+  if (!value) return null;
+  const time = Date.parse(`${value}T00:00:00Z`);
+  return Number.isFinite(time) ? time : null;
+};
 const referenceEnd = parseDate(latestWeekly?.endDate ?? null) ?? Date.now();
 
 const spans = records.map((record) => {
@@ -15,40 +19,45 @@ const spans = records.map((record) => {
   return { record, start, end: Math.max(end, start), hasEnd: record.isCurrent || endParsed !== null };
 });
 
-const minStart = Math.min(...spans.map((item) => item.start));
-const maxEnd = Math.max(...spans.map((item) => item.end));
+// 无记录时不做任何时间轴计算，避免 Math.min(...[]) 得到 Infinity 与 Invalid Date
+const hasRecords = spans.length > 0;
+const minStart = hasRecords ? Math.min(...spans.map((item) => item.start)) : null;
+const maxEnd = hasRecords ? Math.max(...spans.map((item) => item.end)) : null;
 
-const startDate = new Date(minStart);
-const endDate = new Date(maxEnd);
-const axisStart = Date.UTC(startDate.getUTCFullYear(), startDate.getUTCMonth(), 1);
-const axisEnd = Date.UTC(endDate.getUTCFullYear(), endDate.getUTCMonth() + 1, 1);
-const axisSpan = Math.max(axisEnd - axisStart, 1);
+const axisStart =
+  minStart === null ? null : Date.UTC(new Date(minStart).getUTCFullYear(), new Date(minStart).getUTCMonth(), 1);
+const axisEnd =
+  maxEnd === null ? null : Date.UTC(new Date(maxEnd).getUTCFullYear(), new Date(maxEnd).getUTCMonth() + 1, 1);
+const axisSpan = axisStart !== null && axisEnd !== null ? Math.max(axisEnd - axisStart, 1) : 1;
 
-const ticks: { left: number; label: string; year: number }[] = [];
-for (let cursor = axisStart; cursor <= axisEnd; cursor = Date.UTC(new Date(cursor).getUTCFullYear(), new Date(cursor).getUTCMonth() + 1, 1)) {
-  const current = new Date(cursor);
-  const left = ((cursor - axisStart) / axisSpan) * 100;
-  const isYearStart = current.getUTCMonth() === 0;
-  ticks.push({
-    left,
-    label: isYearStart ? `${current.getUTCFullYear()}` : `${current.getUTCMonth() + 1}月`,
-    year: current.getUTCFullYear(),
-  });
-  if (ticks.length > 30) break;
+const ticks: { left: number; label: string }[] = [];
+if (axisStart !== null && axisEnd !== null) {
+  for (let cursor = axisStart; cursor <= axisEnd; cursor = Date.UTC(new Date(cursor).getUTCFullYear(), new Date(cursor).getUTCMonth() + 1, 1)) {
+    const current = new Date(cursor);
+    const isYearStart = current.getUTCMonth() === 0;
+    ticks.push({
+      left: ((cursor - axisStart) / axisSpan) * 100,
+      label: isYearStart ? `${current.getUTCFullYear()}` : `${current.getUTCMonth() + 1}月`,
+    });
+    if (ticks.length > 30) break;
+  }
 }
 
-const bars = spans.map((item) => {
-  const left = ((item.start - axisStart) / axisSpan) * 100;
-  const width = Math.max(((item.end - item.start) / axisSpan) * 100, 3);
-  const clampedLeft = Math.min(left, 100 - width);
-  return {
-    record: item.record,
-    left: Math.max(clampedLeft, 0),
-    width,
-    unknownEnd: !item.hasEnd,
-    endLabel: item.record.isCurrent ? '至今' : item.record.endDate ?? '待核对',
-  };
-});
+const bars =
+  axisStart === null
+    ? []
+    : spans.map((item) => {
+        const left = ((item.start - axisStart) / axisSpan) * 100;
+        const width = Math.max(((item.end - item.start) / axisSpan) * 100, 3);
+        const clampedLeft = Math.min(left, 100 - width);
+        return {
+          record: item.record,
+          left: Math.max(clampedLeft, 0),
+          width,
+          unknownEnd: !item.hasEnd,
+          endLabel: item.record.isCurrent ? '至今' : item.record.endDate ?? '待核对',
+        };
+      });
 ---
 
 <BaseLayout
@@ -106,73 +115,81 @@ const bars = spans.map((item) => {
         <span class="sec-note">按开始日期倒序 · 条长即任期</span>
       </div>
 
-      <div class="gantt-wrap">
-        <div class="gantt">
-          <div class="g-axis" aria-hidden="true">
-            <span class="g-axis-who">任职人</span>
-            <div class="g-axis-track">
-              {
-                ticks.map((tick) => (
-                  <span class="g-tick" style={`left:${tick.left.toFixed(2)}%`}>
-                    <i></i>
-                    {tick.label}
-                  </span>
-                ))
-              }
+      {
+        bars.length === 0 ? (
+          <p class="empty-state">暂无副组长任职记录。</p>
+        ) : (
+          <>
+            <div class="gantt-wrap">
+              <div class="gantt">
+                <div class="g-axis" aria-hidden="true">
+                  <span class="g-axis-who">任职人</span>
+                  <div class="g-axis-track">
+                    {
+                      ticks.map((tick) => (
+                        <span class="g-tick" style={`left:${tick.left.toFixed(2)}%`}>
+                          <i></i>
+                          {tick.label}
+                        </span>
+                      ))
+                    }
+                  </div>
+                  <span class="g-axis-side">任期</span>
+                </div>
+
+                <ol class="g-rows">
+                  {
+                    bars.map((item) => (
+                      <li
+                        class:list={[
+                          'g-row',
+                          { 'is-current': item.record.isCurrent, 'is-unknown': item.unknownEnd },
+                        ]}
+                      >
+                        <div class="g-who">
+                          <span class="g-name">
+                            {item.record.name}
+                            {item.record.isCurrent && <span class="tag tag-ok">在任</span>}
+                          </span>
+                          <span class="g-id mono">ID {item.record.idMasked ?? '待核对'}</span>
+                        </div>
+
+                        <div class="g-track">
+                          <span
+                            class="g-bar"
+                            style={`left:${item.left.toFixed(2)}%;width:${item.width.toFixed(2)}%`}
+                          >
+                            <span class="sr-only">
+                              {item.record.startDate ?? '开始日期待核对'} 至 {item.endLabel}
+                            </span>
+                          </span>
+                        </div>
+
+                        <div class="g-side">
+                          <span class="mono g-tenure">
+                            {item.record.isCurrent
+                              ? '在任中'
+                              : item.record.tenureDays === null
+                                ? '任期待核对'
+                                : `${num(item.record.tenureDays)} 天`}
+                          </span>
+                          <span class="g-range mono">
+                            {item.record.isCurrent ? '' : `→ ${item.endLabel}`}
+                          </span>
+                        </div>
+                      </li>
+                    ))
+                  }
+                </ol>
+              </div>
             </div>
-            <span class="g-axis-side">任期</span>
-          </div>
 
-          <ol class="g-rows">
-            {
-              bars.map((item) => (
-                <li
-                  class:list={[
-                    'g-row',
-                    { 'is-current': item.record.isCurrent, 'is-unknown': item.unknownEnd },
-                  ]}
-                >
-                  <div class="g-who">
-                    <span class="g-name">
-                      {item.record.name}
-                      {item.record.isCurrent && <span class="tag tag-ok">在任</span>}
-                    </span>
-                    <span class="g-id mono">ID {item.record.idMasked ?? '待核对'}</span>
-                  </div>
-
-                  <div class="g-track">
-                    <span
-                      class="g-bar"
-                      style={`left:${item.left.toFixed(2)}%;width:${item.width.toFixed(2)}%`}
-                    >
-                      <span class="sr-only">
-                        {item.record.startDate ?? '开始日期待核对'} 至 {item.endLabel}
-                      </span>
-                    </span>
-                  </div>
-
-                  <div class="g-side">
-                    <span class="mono g-tenure">
-                      {item.record.isCurrent
-                        ? '在任中'
-                        : item.record.tenureDays === null
-                          ? '任期待核对'
-                          : `${num(item.record.tenureDays)} 天`}
-                    </span>
-                    <span class="g-range mono">
-                      {item.record.isCurrent ? '' : `→ ${item.endLabel}`}
-                    </span>
-                  </div>
-                </li>
-              ))
-            }
-          </ol>
-        </div>
-      </div>
-
-      <p class="gantt-note">
-        时间轴以最早任职月份为起点、最新记录月份为终点；金色条为在任成员，条长对应任期跨度。
-      </p>
+            <p class="gantt-note">
+              时间轴以最早任职月份为起点、最新记录月份为终点；金色条为在任成员，条长对应任期跨度。
+            </p>
+          </>
+        )
+      }
     </section>
   </div>
 </BaseLayout>
@@ -225,15 +242,15 @@ const bars = spans.map((item) => {
   }
 
   .c-id {
-    font-size: 0.64rem;
-    letter-spacing: 0.08em;
+    font-size: 0.68rem;
+    letter-spacing: 0.02em;
     color: var(--text-faint);
   }
 
   .c-date {
     grid-area: date;
-    font-size: 0.64rem;
-    letter-spacing: 0.04em;
+    font-size: 0.68rem;
+    letter-spacing: 0.02em;
     color: var(--text-dim);
   }
 
@@ -268,10 +285,9 @@ const bars = spans.map((item) => {
 
   .g-axis-who,
   .g-axis-side {
-    font-family: var(--font-mono);
-    font-size: 0.56rem;
-    letter-spacing: 0.16em;
-    text-transform: uppercase;
+    font-family: var(--font-sans);
+    font-size: 0.66rem;
+    letter-spacing: 0.06em;
     color: var(--text-faint);
   }
 
@@ -293,8 +309,8 @@ const bars = spans.map((item) => {
     align-items: center;
     gap: 3px;
     font-family: var(--font-mono);
-    font-size: 0.56rem;
-    letter-spacing: 0.04em;
+    font-size: 0.66rem;
+    letter-spacing: 0.02em;
     color: var(--text-faint);
     white-space: nowrap;
   }
@@ -341,8 +357,8 @@ const bars = spans.map((item) => {
   }
 
   .g-id {
-    font-size: 0.6rem;
-    letter-spacing: 0.06em;
+    font-size: 0.66rem;
+    letter-spacing: 0.02em;
     color: var(--text-faint);
   }
 
@@ -394,7 +410,7 @@ const bars = spans.map((item) => {
   }
 
   .g-range {
-    font-size: 0.58rem;
+    font-size: 0.66rem;
     color: var(--text-faint);
   }
 

@@ -1,4 +1,4 @@
-﻿---
+---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import TrendChart from '../components/TrendChart.astro';
 import { siteConfig } from '../data/site.config';
@@ -18,14 +18,19 @@ import {
   weekText,
   weeklyRangeLabel,
   weeklyTrend,
+  yearText,
 } from '../lib/clan';
 
 const trend = weeklyTrend(12);
 const trendPoints = trend.map((item) => ({
-  label: `${item.week}周`,
+  label: weekText(item),
   value: item.rank as number,
-  title: `${item.season} 第${item.week}周 · 名次 ${item.rank}`,
+  title: `${seasonLabel(item)} ${weekText(item)} · 名次 ${item.rank}`,
 }));
+
+const trendRanks = trend.map((item) => item.rank as number);
+const bestRank = trendRanks.length > 0 ? Math.min(...trendRanks) : null;
+const worstRank = trendRanks.length > 0 ? Math.max(...trendRanks) : null;
 
 const spark = weeklyTrend(8);
 const sparkRanks = spark.map((item) => item.rank as number);
@@ -65,7 +70,7 @@ const cardNote = `${cardTotalsNote} · 逐级 ${allLevelRangeLabel ?? '—'} 级
           </a>
           <a class="btn btn-ghost" href={withBase('/rewards')}>活跃奖励</a>
         </div>
-        <p class="hero-note mono reveal" style="--d:0.24s">成员 ID 已脱敏 · 按期归档 · 无外部数据请求</p>
+        <p class="hero-note mono reveal" style="--d:0.24s">成员 ID 已脱敏 · 按期归档 · 每一项记录可追溯</p>
       </section>
 
       {
@@ -121,7 +126,7 @@ const cardNote = `${cardTotalsNote} · 逐级 ${allLevelRangeLabel ?? '—'} 级
         </p>
         <p class="tile-foot">
           {latestMonthly
-            ? `${latestMonthly.year}年${latestMonthly.monthLabel} · ${rewardText(latestMonthly)}`
+            ? `${yearText(latestMonthly.year)}${latestMonthly.monthLabel} · ${rewardText(latestMonthly)}`
             : '暂无记录'}
         </p>
       </section>
@@ -158,7 +163,7 @@ const cardNote = `${cardTotalsNote} · 逐级 ${allLevelRangeLabel ?? '—'} 级
           {latestRewardGroup ? num(latestRewardGroup.members.length) : '—'}<span class="tile-unit">人</span>
         </p>
         <p class="tile-foot">
-          {latestRewardGroup ? `${latestRewardGroup.year}年 · ${weekText(latestRewardGroup)}` : '暂无记录'}
+          {latestRewardGroup ? `${yearText(latestRewardGroup.year)} · ${weekText(latestRewardGroup)}` : '暂无记录'}
         </p>
         {
           latestRewardGroup && latestRewardGroup.members.length > 0 && (
@@ -180,7 +185,11 @@ const cardNote = `${cardTotalsNote} · 逐级 ${allLevelRangeLabel ?? '—'} 级
           points={trendPoints}
           height={228}
           caption="越靠上名次越好 · 方点为每期名次，实心方点为最新一期"
-          ariaLabel={`周排名趋势折线图，共 ${trend.length} 期，纵轴越靠上名次越好。`}
+          ariaLabel={`周排名趋势折线图，共 ${trend.length} 期` +
+            (bestRank !== null && worstRank !== null
+              ? `，最好名次 ${bestRank}，最差名次 ${worstRank}`
+              : '') +
+            '，纵轴越靠上名次越好。'}
         />
       </section>
 
@@ -230,10 +239,9 @@ const cardNote = `${cardTotalsNote} · 逐级 ${allLevelRangeLabel ?? '—'} 级
   }
 
   .topline-stamp {
-    font-size: 0.62rem;
-    letter-spacing: 0.14em;
+    font-size: 0.7rem;
+    letter-spacing: 0.04em;
     color: var(--text-faint);
-    text-transform: uppercase;
   }
 
   .mosaic {
@@ -319,8 +327,8 @@ const cardNote = `${cardTotalsNote} · 逐级 ${allLevelRangeLabel ?? '—'} 级
   }
 
   .hero-note {
-    font-size: 0.6rem;
-    letter-spacing: 0.1em;
+    font-size: 0.68rem;
+    letter-spacing: 0.02em;
     color: var(--text-faint);
   }
 
@@ -351,8 +359,8 @@ const cardNote = `${cardTotalsNote} · 逐级 ${allLevelRangeLabel ?? '—'} 级
   }
 
   .latest-unit {
-    font-size: 0.66rem;
-    letter-spacing: 0.2em;
+    font-size: 0.7rem;
+    letter-spacing: 0.12em;
     color: var(--text-dim);
   }
 
@@ -451,7 +459,7 @@ const cardNote = `${cardTotalsNote} · 逐级 ${allLevelRangeLabel ?? '—'} 级
 
   .deputy-since {
     margin-left: auto;
-    font-size: 0.62rem;
+    font-size: 0.66rem;
     color: var(--text-faint);
   }
 
@@ -481,11 +489,11 @@ const cardNote = `${cardTotalsNote} · 逐级 ${allLevelRangeLabel ?? '—'} 级
   .mini-table th {
     padding: 6px 0;
     text-align: left;
-    font-family: var(--font-mono);
-    font-size: 0.56rem;
+    font-family: var(--font-sans);
+    font-size: 0.68rem;
     font-weight: 500;
-    letter-spacing: 0.12em;
-    color: var(--text-faint);
+    letter-spacing: 0.04em;
+    color: var(--text-dim);
     border-bottom: 1px solid var(--border);
     white-space: nowrap;
   }
