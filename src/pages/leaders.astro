@@ -9,8 +9,10 @@ const referenceEnd = parseDate(latestWeekly?.endDate ?? null) ?? Date.now();
 
 const spans = records.map((record) => {
   const start = parseDate(record.startDate) ?? referenceEnd;
-  const end = parseDate(record.endDate) ?? referenceEnd;
-  return { record, start, end: Math.max(end, start) };
+  const endParsed = parseDate(record.endDate);
+  // 在任 → 画到参考日；卸任且有结束日 → 画到结束日；卸任但缺结束日 → 不延伸，避免看起来仍在任
+  const end = record.isCurrent ? referenceEnd : (endParsed ?? start);
+  return { record, start, end: Math.max(end, start), hasEnd: record.isCurrent || endParsed !== null };
 });
 
 const minStart = Math.min(...spans.map((item) => item.start));
@@ -43,7 +45,8 @@ const bars = spans.map((item) => {
     record: item.record,
     left: Math.max(clampedLeft, 0),
     width,
-    endLabel: item.record.endDate ?? '至今',
+    unknownEnd: !item.hasEnd,
+    endLabel: item.record.isCurrent ? '至今' : item.record.endDate ?? '待核对',
   };
 });
 ---
@@ -123,7 +126,12 @@ const bars = spans.map((item) => {
           <ol class="g-rows">
             {
               bars.map((item) => (
-                <li class:list={['g-row', { 'is-current': item.record.isCurrent }]}>
+                <li
+                  class:list={[
+                    'g-row',
+                    { 'is-current': item.record.isCurrent, 'is-unknown': item.unknownEnd },
+                  ]}
+                >
                   <div class="g-who">
                     <span class="g-name">
                       {item.record.name}
@@ -152,7 +160,7 @@ const bars = spans.map((item) => {
                           : `${num(item.record.tenureDays)} 天`}
                     </span>
                     <span class="g-range mono">
-                      {item.endLabel === '至今' ? '' : `→ ${item.endLabel}`}
+                      {item.record.isCurrent ? '' : `→ ${item.endLabel}`}
                     </span>
                   </div>
                 </li>
@@ -357,6 +365,16 @@ const bars = spans.map((item) => {
 
   .g-row.is-current .g-bar {
     background: var(--gold);
+  }
+
+  /* 卸任但缺少结束日期：用斜线填充表示「任期未知」，不做延伸 */
+  .g-row.is-unknown .g-bar {
+    background: repeating-linear-gradient(
+      45deg,
+      var(--border-strong) 0 3px,
+      transparent 3px 6px
+    );
+    border: 1px solid var(--border-strong);
   }
 
   .g-row:hover .g-bar {

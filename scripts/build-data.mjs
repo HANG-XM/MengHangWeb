@@ -120,7 +120,11 @@ function daysBetween(startIso, endIso) {
 /** Excel 日期 / 序列号 / 文本 → YYYY-MM-DD */
 function toIsoDate(value, ctx) {
   if (value === EMPTY || value === null || value === undefined || value === '') return { iso: null, empty: true };
-  if (isDate(value)) return { iso: formatDate(value), empty: false };
+  if (isDate(value)) {
+    // Excel 里「空日期」常被写成 1899-12-30 / 1900-01-00，按空值处理，避免虚构结束时间
+    if (value.getUTCFullYear() <= 1900) return { iso: null, empty: true };
+    return { iso: formatDate(value), empty: false };
+  }
   if (typeof value === 'number') {
     const date = serialToDate(value);
     if (!date) return { iso: null, empty: true };
@@ -140,8 +144,20 @@ function toIsoDate(value, ctx) {
   return { iso: null, empty: false };
 }
 
+/**
+ * 纯函数：由等级数值计算范围（如 1–13）。
+ * 无有效数值时返回空标签，页面据此隐藏范围文案。
+ */
+export function levelRangeOf(values) {
+  const numbers = values.filter((value) => typeof value === 'number' && Number.isFinite(value));
+  if (numbers.length === 0) return { min: null, max: null, label: null };
+  const min = Math.min(...numbers);
+  const max = Math.max(...numbers);
+  return { min, max, label: `${min}–${max}` };
+}
+
 /** 长度规则见 README：>=8 前3后3，5-7 前2后2，3-4 前1后1，<=2 全星。 */
-function maskId(id) {
+export function maskId(id) {
   const text = String(id);
   const len = text.length;
   if (len >= 8) return `${text.slice(0, 3)}${'*'.repeat(len - 6)}${text.slice(-3)}`;
@@ -231,6 +247,71 @@ function isBlankRow(row, columns) {
 
 const DATE_RANGE_RE = /^(\d{1,2})([.\-/])(\d{1,2})\s*[-~—–－]\s*(\d{1,2})([.\-/])(\d{1,2})$/;
 
+/**
+ * 解析「12.14-12.20」形式的日期范围。
+ * 纯函数：不写告警、不依赖全局状态，返回结果与问题码，便于单元测试。
+ * 跨年只在「起始月 >= 11 且结束月 <= 2」时成立；同年内终点早于起点视为录入错误，结束日期留空。
+ */
+export function parseDateRange(rawRange, year) {
+  /** @type {Array<{code: string, message: string}>} */
+  const issues = [];
+  const text = String(rawRange ?? '').replace(/\u2014/g, '-').trim();
+  const matched = text.match(DATE_RANGE_RE);
+  if (!matched) {
+    issues.push({ code: 'DATE_INVALID', message: `日期范围无法解析：「${rawRange}」` });
+    return { startDate: null, endDate: null, spanDays: null, issues };
+  }
+
+  const [, sm, sepA, sd, em, sepB, ed] = matched;
+  if (sepA !== '.' || sepB !== '.') {
+    issues.push({ code: 'DATE_SEPARATOR_MIXED', message: `日期分隔符混用：「${rawRange}」` });
+  }
+
+  const startMonth = Number(sm);
+  const startDay = Number(sd);
+  const endMonth = Number(em);
+  const endDay = Number(ed);
+  const baseYear = typeof year === 'number' ? year : 1970;
+
+  const start = new Date(Date.UTC(baseYear, startMonth - 1, startDay));
+  let end = new Date(Date.UTC(baseYear, endMonth - 1, endDay));
+
+  if (end.getTime() < start.getTime()) {
+    // 仅真正的跨年周（如 12.28-01.03）才滚到次年
+    if (startMonth >= 11 && endMonth <= 2) {
+      end = new Date(Date.UTC(baseYear + 1, endMonth - 1, endDay));
+    } else {
+      // 同年内反向日期（如 12.20-12.14）属误填，不臆造跨年日期
+      issues.push({
+        code: 'DATE_RANGE_REVERSED',
+        message: `日期范围终点早于起点：「${rawRange}」，结束日期待核对`,
+      });
+      end = null;
+    }
+  }
+
+  const startValid = start.getUTCMonth() === startMonth - 1 && start.getUTCDate() === startDay;
+  const endValid = end === null || (end.getUTCMonth() === endMonth - 1 && end.getUTCDate() === endDay);
+  if (!startValid || !endValid) {
+    issues.push({ code: 'DATE_INVALID', message: `日期数值越界：「${rawRange}」` });
+    return { startDate: null, endDate: null, spanDays: null, issues };
+  }
+
+  const startDate = formatDate(start);
+  const endDate = end === null ? null : formatDate(end);
+  const spanDays = endDate === null ? null : daysBetween(startDate, endDate);
+
+  // 赛季首尾周会被截断（不足 7 天）属正常；只有超长跨度才是异常。
+  if (spanDays !== null && spanDays > 6) {
+    issues.push({
+      code: 'DATE_SPAN_UNUSUAL',
+      message: `日期范围跨度异常：「${rawRange}」跨 ${spanDays + 1} 天（通常 7 天）`,
+    });
+  }
+
+  return { startDate, endDate, spanDays, issues };
+}
+
 function buildWeekly(sheet) {
   const header = findHeaderRow(sheet, ['年份', '日期', '周', '名次', '类型', '奖励'], '周排名');
   const cols = {
@@ -272,48 +353,12 @@ function buildWeekly(sheet) {
     }
 
     const rawRange = textOf(row.getCell(cols.date));
-    let startDate = null;
-    let endDate = null;
-    const rangeMatch = rawRange.replace(/\u2014/g, '-').match(DATE_RANGE_RE);
-    if (!rangeMatch) {
-      issues.push('DATE_INVALID');
-      warn('DATE_INVALID', `日期范围无法解析：「${rawRange}」`, ctx);
-    } else {
-      const [, sm, sepA, sd, em, sepB, ed] = rangeMatch;
-      if (sepA !== '.' || sepB !== '.') {
-        issues.push('DATE_SEPARATOR_MIXED');
-        warn('DATE_SEPARATOR_MIXED', `日期分隔符混用：「${rawRange}」`, ctx);
-      }
-      const startMonth = Number(sm);
-      const startDay = Number(sd);
-      const endMonth = Number(em);
-      const endDay = Number(ed);
-      const baseYear = year ?? 1970;
-      let start = new Date(Date.UTC(baseYear, startMonth - 1, startDay));
-      let end = new Date(Date.UTC(baseYear, endMonth - 1, endDay));
-      if (end.getTime() < start.getTime()) {
-        end = new Date(Date.UTC(baseYear + 1, endMonth - 1, endDay));
-      }
-      const validStart =
-        start.getUTCMonth() === startMonth - 1 && start.getUTCDate() === startDay;
-      const validEnd = end.getUTCMonth() === endMonth - 1 && end.getUTCDate() === endDay;
-      if (!validStart || !validEnd) {
-        issues.push('DATE_INVALID');
-        warn('DATE_INVALID', `日期数值越界：「${rawRange}」`, ctx);
-      } else {
-        startDate = formatDate(start);
-        endDate = formatDate(end);
-        const span = daysBetween(startDate, endDate);
-        // 赛季首尾周会被截断（不足 7 天）属正常；只有超长跨度才是异常。
-        if (span !== null && span > 6) {
-          issues.push('DATE_SPAN_UNUSUAL');
-          warn(
-            'DATE_SPAN_UNUSUAL',
-            `日期范围跨度异常：「${rawRange}」跨 ${span + 1} 天（通常 7 天）`,
-            ctx,
-          );
-        }
-      }
+    const parsedRange = parseDateRange(rawRange, year);
+    const startDate = parsedRange.startDate;
+    const endDate = parsedRange.endDate;
+    for (const issue of parsedRange.issues) {
+      issues.push(issue.code);
+      warn(issue.code, issue.message, ctx);
     }
 
     const rank = toInteger(readCell(row.getCell(cols.rank)).value);
@@ -364,7 +409,7 @@ function buildWeekly(sheet) {
       type: textOf(row.getCell(cols.type)) || null,
       reward,
       rewardPending,
-      needsReview: issues.some((code) => code !== 'DATE_SPAN_UNUSUAL'),
+      needsReview: issues.length > 0,
       issues,
       sourceRow: r,
     });
@@ -390,6 +435,8 @@ function buildWeekly(sheet) {
     }
   }
 
+  // 排序：有结束日期的记录在前（按结束日期倒序），无效日期的记录沉到最后。
+  // 这样「最新一期」必须来自有效结束日期，误填数据不会顶到最前，也不会进趋势图。
   records.sort((a, b) => {
     if (a.endDate && b.endDate && a.endDate !== b.endDate) return a.endDate < b.endDate ? 1 : -1;
     if (a.endDate && !b.endDate) return -1;
@@ -505,9 +552,7 @@ function buildRewards(sheet) {
     reward: columnOf(header, '奖励'),
     week: columnOf(header, '周'),
   };
-  /** @type {Map<string, {key: string, year: number|null, week: number|null, weekLabel: string, needsReview: boolean, members: any[]}>} */
-  const groups = new Map();
-  const groupOrder = [];
+  const rows = [];
 
   for (let r = header.rowNumber + 1; r <= sheet.rowCount; r += 1) {
     const row = sheet.getRow(r);
@@ -550,26 +595,49 @@ function buildRewards(sheet) {
       reward = String(rewardCell.value).trim();
     }
 
-    const key = `${year ?? 'unknown'}-${week ?? 'unknown'}`;
-    if (!groups.has(key)) {
-      groups.set(key, {
-        key,
-        year,
-        week,
-        weekLabel: weekLabel || '周次待核对',
-        needsReview: year === null || week === null,
-        members: [],
-      });
-      groupOrder.push(key);
-    }
-    const group = groups.get(key);
-    if (year === null || week === null) group.needsReview = true;
-    group.members.push({
-      name: name || '昵称待核对',
+    rows.push({
+      year,
+      week,
+      weekLabel,
+      name,
       idMasked: id === null ? null : maskId(id),
       reward,
       needsReview: issues.length > 0,
       sourceRow: r,
+    });
+  }
+
+  return groupRewards(rows);
+}
+
+/**
+ * 纯函数：按「年份 + 周号」分组，再按年份、周号倒序。
+ * 同组内保留原始行顺序；缺年份或周号的记录归入 unknown 组并标记待核对。
+ */
+export function groupRewards(rows) {
+  /** @type {Map<string, {key: string, year: number|null, week: number|null, weekLabel: string, needsReview: boolean, members: any[]}>} */
+  const groups = new Map();
+  const groupOrder = [];
+
+  for (const row of rows) {
+    const key = `${row.year ?? 'unknown'}-${row.week ?? 'unknown'}`;
+    if (!groups.has(key)) {
+      groups.set(key, {
+        key,
+        year: row.year,
+        week: row.week,
+        weekLabel: row.weekLabel || '周次待核对',
+        needsReview: row.year === null || row.week === null,
+        members: [],
+      });
+      groupOrder.push(key);
+    }
+    groups.get(key).members.push({
+      name: row.name || '昵称待核对',
+      idMasked: row.idMasked ?? null,
+      reward: row.reward ?? null,
+      needsReview: Boolean(row.needsReview),
+      sourceRow: row.sourceRow,
     });
   }
 
@@ -632,7 +700,18 @@ function buildLeaders(sheet) {
     }
 
     const onDuty = status.includes('在任');
-    const endDate = onDuty ? null : end.iso;
+    let endDate = null;
+    if (!onDuty) {
+      endDate = end.iso;
+      if (!end.iso) {
+        issues.push('END_MISSING');
+        warn('END_MISSING', '卸任成员缺少结束时间，任期时长待核对', ctx);
+      }
+    } else if (end.iso) {
+      // 在任成员不应有结束日期；保留告警但不虚构状态
+      issues.push('END_UNEXPECTED');
+      warn('END_UNEXPECTED', `在任成员存在结束时间「${end.iso}」，已按「至今」处理`, ctx);
+    }
     const tenureDays = endDate ? daysBetween(start.iso, endDate) : null;
 
     records.push({
@@ -837,11 +916,14 @@ function buildCards(sheet) {
       );
     }
 
-    const numericLevels = counted
-      .filter((item) => typeof item.shards === 'number' || typeof item.universalShards === 'number' || typeof item.coins === 'number')
-      .map((item) => item.level);
-    const minLevel = numericLevels.length ? Math.min(...numericLevels) : null;
-    const maxLevel = numericLevels.length ? Math.max(...numericLevels) : null;
+    const countedLevels = counted.filter(
+      (item) =>
+        typeof item.shards === 'number' ||
+        typeof item.universalShards === 'number' ||
+        typeof item.coins === 'number',
+    );
+    const countedRange = levelRangeOf(countedLevels.map((item) => item.level));
+    const allRange = levelRangeOf(counted.map((item) => item.level));
 
     return {
       key: `kind-${index + 1}`,
@@ -851,10 +933,12 @@ function buildCards(sheet) {
       totalsComputed: computed,
       totalsSource: totalsFromSheet === null ? 'computed' : 'sheet',
       totalsMismatch: mismatch,
-      countedLevelRange: minLevel !== null && maxLevel !== null ? `${minLevel}–${maxLevel}` : null,
+      countedLevelRange: countedRange.label,
       note:
-        minLevel !== null && maxLevel !== null
-          ? `总计为 ${minLevel}–${maxLevel} 级数值合计，${Math.min(...counted.map((item) => item.level))} 级「新卡直购」未计入`
+        countedRange.label && allRange.label
+          ? allRange.min !== null && countedRange.min !== null && allRange.min < countedRange.min
+            ? `总计为 ${countedRange.label} 级数值合计，${allRange.min} 级「新卡直购」未计入`
+            : `总计为 ${countedRange.label} 级数值合计`
           : null,
     };
   });
@@ -916,10 +1000,9 @@ async function main() {
   const json = `${JSON.stringify(output, null, 2)}\n`;
 
   // 安全网：确保完整 ID 没有被写进公开 JSON。
-  for (const id of sensitiveIds) {
-    if (id.length >= 6 && json.includes(id)) {
-      fail(`完整成员 ID（${id.slice(0, 3)}***）出现在输出 JSON 中，已中断构建`);
-    }
+  const leakedId = findSensitiveIdInJson(json, sensitiveIds);
+  if (leakedId) {
+    fail(`完整成员 ID（${leakedId.slice(0, 3)}***）出现在输出 JSON 中，已中断构建`);
   }
 
   await fs.mkdir(OUT_DIR, { recursive: true });
@@ -963,6 +1046,23 @@ async function main() {
   console.log('');
 }
 
-main().catch((error) => {
-  fail(error && error.stack ? error.stack : String(error));
-});
+/**
+ * 纯函数：安全网校验。完整 ID（长度 >= 6）若出现在输出 JSON 中则返回该 ID，否则返回 null。
+ */
+export function findSensitiveIdInJson(json, ids) {
+  for (const id of ids) {
+    if (id.length >= 6 && json.includes(id)) return id;
+  }
+  return null;
+}
+
+/** 仅当脚本被直接执行时才构建；被测试 import 时不触发任何文件读写。 */
+const isDirectRun =
+  typeof process.argv[1] === 'string' &&
+  path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+
+if (isDirectRun) {
+  main().catch((error) => {
+    fail(error && error.stack ? error.stack : String(error));
+  });
+}

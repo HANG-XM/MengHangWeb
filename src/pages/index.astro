@@ -4,7 +4,9 @@ import TrendChart from '../components/TrendChart.astro';
 import { siteConfig } from '../data/site.config';
 import { withBase } from '../lib/url';
 import {
+  allLevelRangeLabel,
   cardKinds,
+  cardTotalsNote,
   currentLeaders,
   latestMonthly,
   latestRewardGroup,
@@ -34,7 +36,7 @@ const sparkBars = spark.map((item, index) => ({
   isLast: index === spark.length - 1,
 }));
 
-const cardNote = cardKinds[0]?.note ?? '总计按源表合计行展示';
+const cardNote = `${cardTotalsNote} · 逐级 ${allLevelRangeLabel ?? '—'} 级见「卡牌升级」`;
 ---
 
 <BaseLayout

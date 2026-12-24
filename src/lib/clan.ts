@@ -18,6 +18,68 @@ export const cardKinds: CardKind[] = clan.cards;
 
 const numberFormatter = new Intl.NumberFormat('zh-CN');
 
+/* --------------------------------- 卡牌等级范围 -------------------------------- */
+
+export interface LevelRange {
+  min: number | null;
+  max: number | null;
+  label: string | null;
+}
+
+/** 由等级数据计算范围（如 1–13），完全数据驱动，源表新增等级时自动变化。 */
+export function levelRangeOf(levels: CardKind['levels']): LevelRange {
+  const numbers = levels
+    .map((item) => item.level)
+    .filter((value): value is number => typeof value === 'number' && Number.isFinite(value));
+  if (numbers.length === 0) return { min: null, max: null, label: null };
+  const min = Math.min(...numbers);
+  const max = Math.max(...numbers);
+  return { min, max, label: `${min}–${max}` };
+}
+
+/** 已计入总计的等级范围：只统计有数值资源的等级（1 级「新卡直购」为文字说明）。 */
+export function countedRangeOf(kind: CardKind): LevelRange {
+  const counted = kind.levels.filter(
+    (item) =>
+      typeof item.shards === 'number' ||
+      typeof item.universalShards === 'number' ||
+      typeof item.coins === 'number',
+  );
+  return levelRangeOf(counted);
+}
+
+function mergeRangeLabels(ranges: LevelRange[]): string | null {
+  const labels = [...new Set(ranges.map((item) => item.label).filter((v): v is string => Boolean(v)))];
+  return labels.length > 0 ? labels.join(' / ') : null;
+}
+
+/** 全部卡种的完整等级范围；各卡种不一致时用「/」并列。 */
+export const allLevelRangeLabel = mergeRangeLabels(cardKinds.map((kind) => levelRangeOf(kind.levels)));
+
+/** 全部卡种已计入总计的等级范围。 */
+export const countedLevelRangeLabel = mergeRangeLabels(cardKinds.map(countedRangeOf));
+
+/** 未计入总计的等级（如 1 级「新卡直购」），用于生成口径说明。 */
+const excludedLevels = [
+  ...new Set(
+    cardKinds
+      .map((kind) => {
+        const all = levelRangeOf(kind.levels);
+        const counted = countedRangeOf(kind);
+        if (all.min === null || counted.min === null || counted.min <= all.min) return null;
+        return all.min;
+      })
+      .filter((value): value is number => value !== null),
+  ),
+];
+
+/** 卡牌总计口径的一句话说明，首页与卡牌页共用。 */
+export const cardTotalsNote = countedLevelRangeLabel
+  ? `总计为 ${countedLevelRangeLabel} 级数值合计${
+      excludedLevels.length > 0 ? `，${excludedLevels.join('、')} 级「新卡直购」未计入` : ''
+    }`
+  : '总计以源表合计行为准';
+
 /** 数字格式化：null → 「—」 */
 export function num(value: number | null | undefined): string {
   return typeof value === 'number' && Number.isFinite(value) ? numberFormatter.format(value) : '—';

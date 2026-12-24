@@ -8,6 +8,7 @@
 
 `Clan.xlsx` 含**完整成员 ID**，是构建输入，必须留在仓库根目录，但：
 
+- 已在 `.gitignore` 中忽略，不入库、不随仓库或 `dist/` 发布；若不慎提交过，需重写历史后再推送；
 - 不要把它复制进 `public/`、`dist/` 或任何会被发布的目录；
 - **公开仓库会导致成员 ID 泄露**，请确认仓库可见性，或改用私有仓库 / 私有构建源；
 - 页面与 `src/data/clan.generated.json` 只包含脱敏后的 `idMasked`。
@@ -26,7 +27,7 @@ npm install
 npm run dev
 ```
 
-`predev` 会自动执行数据构建，因此改完表格后直接刷新页面即可。
+`predev` 只在启动时构建一次数据，之后的表格改动不会自动同步：修改 `Clan.xlsx` 后请先执行 `npm run data:build`，再刷新页面（或重启 `npm run dev`）。
 
 ## 数据更新
 
@@ -40,8 +41,10 @@ npm run dev
 
 - 只按**工作表名称**和**表头文字**定位数据，工作表顺序、列顺序变化不影响构建；
 - 日期统一输出 `YYYY-MM-DD`，全部使用 UTC 分量，不受本地时区影响；
-- 最新周排名期数按解析后的**结束日期**倒序确定，不按周号或行号；
-- 同一周号重复、日期分隔符混用、跨度过长、年份区块不连续、公式无缓存结果、卡牌总计不一致等异常会在构建日志中告警，但**不阻断构建**；
+- 最新周排名期数按解析后的**结束日期**倒序确定，不按周号或行号；结束日期无效的记录排到最后，不会成为「最新一期」，也不进趋势图；
+- 同年内终点早于起点（如 `12.20-12.14`）判为录入错误：结束日期留空并告警，只有「起始月 ≥ 11 且结束月 ≤ 2」才视为跨年周（如 `12.28-01.03`）；
+- 卸任副组长缺少结束时间会告警并把任期标记为待核对，在任副组长若填了结束时间也会告警，均不虚构日期；
+- 同一周号重复、日期分隔符混用、跨度过长、反向日期、年份区块不连续、公式无缓存结果、卡牌总计不一致等异常会在构建日志中告警，并计入该行 `needsReview`，但**不阻断构建**；
 - 结构性错误（文件损坏、缺工作表、缺必需表头）会直接使构建失败并输出中文错误。
 
 ## 脚本
@@ -54,8 +57,9 @@ npm run dev
 | `npm run preview` | 本地预览 `dist/` |
 | `npm run check` | 构建数据 + Astro 类型检查 |
 | `npm run build:ci` | 跳过数据构建，直接用已提交的 JSON 构建（CI 使用） |
+| `npm test` | 运行 `node:test` 数据解析单测（不读写 `Clan.xlsx`） |
 
-`src/data/clan.generated.json` 需要提交：CI 环境没有 `Clan.xlsx`，靠它完成构建。文件内只含脱敏 ID，构建时会做 ID 泄漏校验。
+`src/data/clan.generated.json` 是构建产物，但**必须提交入库**：GitHub Actions 没有 `Clan.xlsx`，靠这份 JSON 完成构建。文件内只含脱敏 `idMasked`，构建末尾会做完整 ID 泄漏校验。`.gitignore` 忽略的是 `Clan.xlsx`、`~$*`（Excel 锁文件）、`dist/`、`node_modules/` 等本机或临时产物。
 
 ## 部署到 GitHub Pages
 
@@ -63,21 +67,24 @@ npm run dev
 - 触发方式：推送到 `main` 后由 [`.github/workflows/static.yml`](.github/workflows/static.yml) 自动构建并发布（Pages 源需为 GitHub Actions）；
 - 流水线：`npm ci` → 校验 `src/data/clan.generated.json` 存在 → `npm run build:ci` → 上传 `dist/` → 部署；
 - 项目页部署在子路径 `/MengHangWeb/` 下，`astro.config.mjs` 已设置 `base`，站内链接统一经 `src/lib/url.ts` 的 `withBase()` 加前缀；
-- 手动发布：`npm run build` 后把 `dist/` 上传到任意静态托管（若托管在根域，把 `base` 改为 `/` 即可）。
+- 手动发布：`npm run build` 后把 `dist/` 上传到任意静态托管（若托管在根域，把 `base` 改为 `/` 即可；本地 `npm run build` 需要仓库根目录存在 `Clan.xlsx`，CI 走 `npm run build:ci`）。
+- `public/robots.txt` 会随产物发布到 `/MengHangWeb/robots.txt`：项目页位于子路径，搜索引擎可能不读取该文件，建议在搜索引擎后台手动提交 sitemap：`https://hang-xm.github.io/MengHangWeb/sitemap.xml`。
 
 ## 目录结构
 
 ```
-Clan.xlsx                    唯一数据源（不参与打包）
-scripts/build-data.mjs       数据管线：xlsx → JSON + 告警
-src/data/site.config.ts      站点配置（站名、描述、可选 siteUrl）
-src/data/clan.generated.json 构建产物（gitignore）
-src/lib/                     类型与数据读取辅助
+Clan.xlsx                    唯一数据源（本机保留，已在 .gitignore 中忽略）
+scripts/build-data.mjs       数据管线：xlsx → JSON + 告警（纯函数可被测试导入）
+tests/build-data.test.mjs    数据解析单测（node:test，不读写真实表格）
+.github/workflows/static.yml GitHub Pages 构建与发布
+src/data/site.config.ts      站点配置（站名、描述、siteUrl）
+src/data/clan.generated.json 构建产物，需提交给 CI 使用
+src/lib/                     类型、数据读取辅助、等级范围计算、withBase
 src/components/              左栏导航、页脚、主题切换、趋势图
 src/layouts/BaseLayout.astro 语义化骨架、主题首绘脚本、SEO
 src/pages/                   首页 / rankings / rewards / leaders / cards / 404
 src/styles/global.css        设计 token（深色 + 浅色）与通用样式
-public/_headers              安全响应头与 /_astro/* 长缓存
+public/                      favicon 与 robots.txt（robots 随产物发布到子路径）
 ```
 
 ## 主题与可访问性

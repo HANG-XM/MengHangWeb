@@ -1,5 +1,5 @@
 User-agent: *
 Allow: /
-Disallow: /404
+Disallow: /MengHangWeb/404
 
 Sitemap: https://hang-xm.github.io/MengHangWeb/sitemap.xml
