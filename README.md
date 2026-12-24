@@ -32,8 +32,8 @@ npm run dev
 ## 数据更新
 
 1. 在 Excel 中修改 `Clan.xlsx` 并**保存**（公式需要已重算，构建会读取公式的缓存结果）；
-2. 执行 `npm run data:build`，生成/更新 `src/data/clan.generated.json`（仅含脱敏 ID）；
-3. 提交 `src/data/clan.generated.json` 并推送，GitHub Actions 用该 JSON 构建并发布。
+2. 执行 `npm run data:build`，同时生成/更新 `src/data/clan.generated.json`（仅脱敏 ID）与 `src/data/member-index.generated.json`（仅 `idKey` + 脱敏 ID）；
+3. 提交这两个 JSON 并推送，GitHub Actions 用它们构建并发布。
 
 `Clan.xlsx` 只保留在本机，已在 `.gitignore` 中，不入库、不进 `dist/`；仓库与 CI 都不解析 xlsx。
 
@@ -51,7 +51,7 @@ npm run dev
 
 | 命令 | 说明 |
 | --- | --- |
-| `npm run data:build` | 解析 `Clan.xlsx`，生成 `src/data/clan.generated.json` |
+| `npm run data:build` | 解析 `Clan.xlsx`，一次生成 `clan.generated.json` 与 `member-index.generated.json` |
 | `npm run dev` | 本地开发（先构建数据） |
 | `npm run build` | 构建静态产物到 `dist/`（先构建数据） |
 | `npm run preview` | 本地预览 `dist/` |
@@ -59,13 +59,22 @@ npm run dev
 | `npm run build:ci` | 跳过数据构建，直接用已提交的 JSON 构建（CI 使用） |
 | `npm test` | 运行 `node:test` 数据解析单测（不读写 `Clan.xlsx`） |
 
-`src/data/clan.generated.json` 是构建产物，但**必须提交入库**：GitHub Actions 没有 `Clan.xlsx`，靠这份 JSON 完成构建。文件内只含脱敏 `idMasked`，构建末尾会做完整 ID 泄漏校验。`.gitignore` 忽略的是 `Clan.xlsx`、`~$*`（Excel 锁文件）、`dist/`、`node_modules/` 等本机或临时产物。
+`src/data/clan.generated.json` 与 `src/data/member-index.generated.json` 都是构建产物，但**必须提交入库**：GitHub Actions 没有 `Clan.xlsx`，靠这两个 JSON 完成构建。前者只含脱敏 `idMasked`；后者只含不可逆 `idKey` 与 `idMasked`，不含任何完整 ID 或明文 ID 字段。构建末尾会对两份文件做完整 ID 泄漏校验。`.gitignore` 忽略的是 `Clan.xlsx`、`~$*`（Excel 锁文件）、`dist/`、`node_modules/` 等本机或临时产物。
+
+## 成员检索
+
+`/search` 页按**完整成员 ID** 检索，输入只在本机参与校验：
+
+- 成员索引把「副组长」与「活跃奖励」按完整 ID 合并（不按昵称合并），同 ID 多昵称时主名取最近记录，其余进 `aliases`；
+- ID 先做 NFKC 规范化，再用 **PBKDF2-HMAC-SHA256**（210000 次迭代，盐 `menghang-member-search-v1`，256 bit，无填充 base64url）派生 `idKey`，浏览器用 WebCrypto 计算同一结果后精确匹配；
+- 输入不进入 URL、`localStorage`、`sessionStorage`、控制台或任何提示文案，页面只展示 `idMasked`；
+- 静态站点的固有限制：哈希只能避免明文 ID 直接出现在页面与产物里，**无法抵抗拿到索引后的离线穷举**；若 ID 空间较小或需要严格保密，应改为后端鉴权检索。
 
 ## 部署到 GitHub Pages
 
 - 站点地址：<https://hang-xm.github.io/MengHangWeb/>
 - 触发方式：推送到 `main` 后由 [`.github/workflows/static.yml`](.github/workflows/static.yml) 自动构建并发布（Pages 源需为 GitHub Actions）；
-- 流水线：`npm ci` → 校验 `src/data/clan.generated.json` 存在 → `npm run build:ci` → 上传 `dist/` → 部署；
+- 流水线：`npm ci` → 校验两个生成 JSON 存在 → `npm run build:ci` → 上传 `dist/` → 部署；
 - 项目页部署在子路径 `/MengHangWeb/` 下，`astro.config.mjs` 已设置 `base`，站内链接统一经 `src/lib/url.ts` 的 `withBase()` 加前缀；
 - 手动发布：`npm run build` 后把 `dist/` 上传到任意静态托管（若托管在根域，把 `base` 改为 `/` 即可；本地 `npm run build` 需要仓库根目录存在 `Clan.xlsx`，CI 走 `npm run build:ci`）。
 - `public/robots.txt` 会随产物发布到 `/MengHangWeb/robots.txt`：项目页位于子路径，搜索引擎可能不读取该文件，建议在搜索引擎后台手动提交 sitemap：`https://hang-xm.github.io/MengHangWeb/sitemap.xml`。
@@ -79,6 +88,7 @@ tests/build-data.test.mjs    数据解析单测（node:test，不读写真实表
 .github/workflows/static.yml GitHub Pages 构建与发布
 src/data/site.config.ts      站点配置（站名、描述、siteUrl）
 src/data/clan.generated.json 构建产物，需提交给 CI 使用
+src/data/member-index.generated.json 成员检索索引（仅 idKey + idMasked），同样需提交
 src/lib/                     类型、数据读取辅助、等级范围计算、withBase
 src/components/              左栏导航、页脚、主题切换、趋势图
 src/layouts/BaseLayout.astro 语义化骨架、主题首绘脚本、SEO

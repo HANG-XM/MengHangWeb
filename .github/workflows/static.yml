@@ -33,7 +33,10 @@ jobs:
         run: npm ci
 
       - name: Verify committed data
-        run: test -f src/data/clan.generated.json || { echo "缺少 src/data/clan.generated.json，请在本地执行 npm run data:build 后提交"; exit 1; }
+        run: |
+          for file in src/data/clan.generated.json src/data/member-index.generated.json; do
+            test -f "$file" || { echo "缺少 $file，请在本地执行 npm run data:build 后提交"; exit 1; }
+          done
 
       - name: Build
         run: npm run build:ci

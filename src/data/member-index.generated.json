@@ -1,0 +1,473 @@
+{
+  "kdf": {
+    "algorithm": "PBKDF2",
+    "hash": "SHA-256",
+    "iterations": 210000,
+    "salt": "menghang-member-search-v1",
+    "keyLengthBits": 256,
+    "encoding": "base64url"
+  },
+  "generatedAt": "2026-12-24T12:05:04.574Z",
+  "members": [
+    {
+      "idKey": "hpOueE5aDvplc3nyuAmiHNv04zBUzEsE7DN3LBt_7lI",
+      "idMasked": "238***001",
+      "name": "浪王者",
+      "aliases": [],
+      "summary": {
+        "statusLabel": "活跃成员",
+        "rewardCount": 1,
+        "deputyTermCount": 0,
+        "firstRecordDate": "2026-12-14",
+        "lastRecordDate": "2026-12-14"
+      },
+      "timeline": [
+        {
+          "type": "reward",
+          "sortDate": "2026-12-14",
+          "periodLabel": "2026年 · 第50周",
+          "title": "活跃奖励",
+          "detail": "快乐水*1",
+          "familyWeekly": {
+            "season": "2026下",
+            "weekLabel": "第50周",
+            "dateRange": "12.14–12.20",
+            "rank": 38,
+            "reward": "2000白金币"
+          },
+          "familyMonthly": null
+        }
+      ]
+    },
+    {
+      "idKey": "MSJrO5lWYGEVVi9o1ZOYYvMRvOHhgxX0_RcVVCBksL8",
+      "idMasked": "162***823",
+      "name": "脸颊有颗菟痕",
+      "aliases": [],
+      "summary": {
+        "statusLabel": "活跃成员",
+        "rewardCount": 1,
+        "deputyTermCount": 0,
+        "firstRecordDate": "2026-12-14",
+        "lastRecordDate": "2026-12-14"
+      },
+      "timeline": [
+        {
+          "type": "reward",
+          "sortDate": "2026-12-14",
+          "periodLabel": "2026年 · 第50周",
+          "title": "活跃奖励",
+          "detail": "快乐水*1",
+          "familyWeekly": {
+            "season": "2026下",
+            "weekLabel": "第50周",
+            "dateRange": "12.14–12.20",
+            "rank": 38,
+            "reward": "2000白金币"
+          },
+          "familyMonthly": null
+        }
+      ]
+    },
+    {
+      "idKey": "a98CXSMPpmF17uYKhJLYq2kkRqAv4yeATFGCGvFOHek",
+      "idMasked": "203**857",
+      "name": "TDZ阿蒙",
+      "aliases": [],
+      "summary": {
+        "statusLabel": "在任副组长",
+        "rewardCount": 2,
+        "deputyTermCount": 1,
+        "firstRecordDate": "2026-12-07",
+        "lastRecordDate": "2026-12-14"
+      },
+      "timeline": [
+        {
+          "type": "deputy-start",
+          "sortDate": "2026-12-14",
+          "periodLabel": "2026-12-14",
+          "title": "担任副组长",
+          "detail": "在任",
+          "familyWeekly": {
+            "season": "2026下",
+            "weekLabel": "第50周",
+            "dateRange": "12.14–12.20",
+            "rank": 38,
+            "reward": "2000白金币"
+          },
+          "familyMonthly": null
+        },
+        {
+          "type": "reward",
+          "sortDate": "2026-12-14",
+          "periodLabel": "2026年 · 第50周",
+          "title": "活跃奖励",
+          "detail": "快乐水*1",
+          "familyWeekly": {
+            "season": "2026下",
+            "weekLabel": "第50周",
+            "dateRange": "12.14–12.20",
+            "rank": 38,
+            "reward": "2000白金币"
+          },
+          "familyMonthly": null
+        },
+        {
+          "type": "reward",
+          "sortDate": "2026-12-07",
+          "periodLabel": "2026年 · 第49周",
+          "title": "活跃奖励",
+          "detail": "快乐水*1",
+          "familyWeekly": {
+            "season": "2026下",
+            "weekLabel": "第49周",
+            "dateRange": "12.07–12.13",
+            "rank": 41,
+            "reward": "2000白金币"
+          },
+          "familyMonthly": null
+        }
+      ]
+    },
+    {
+      "idKey": "b4ovLv0Rwe2YHhfKqEK2dttK0Pn18bP5M0a-DXD6aAw",
+      "idMasked": "107***242",
+      "name": "眙萝♡⁵²⁰",
+      "aliases": [],
+      "summary": {
+        "statusLabel": "曾任副组长",
+        "rewardCount": 0,
+        "deputyTermCount": 1,
+        "firstRecordDate": "2026-05-10",
+        "lastRecordDate": "2026-12-10"
+      },
+      "timeline": [
+        {
+          "type": "deputy-end",
+          "sortDate": "2026-12-10",
+          "periodLabel": "2026-12-10",
+          "title": "卸任副组长",
+          "detail": "任期 214 天",
+          "familyWeekly": {
+            "season": "2026下",
+            "weekLabel": "第49周",
+            "dateRange": "12.07–12.13",
+            "rank": 41,
+            "reward": "2000白金币"
+          },
+          "familyMonthly": null
+        },
+        {
+          "type": "deputy-start",
+          "sortDate": "2026-05-10",
+          "periodLabel": "2026-05-10",
+          "title": "担任副组长",
+          "detail": "卸任",
+          "familyWeekly": {
+            "season": "2026上",
+            "weekLabel": "第19周",
+            "dateRange": "05.04–05.10",
+            "rank": 45,
+            "reward": "2000白金币"
+          },
+          "familyMonthly": {
+            "year": 2026,
+            "monthLabel": "5月",
+            "rank": 43,
+            "reward": "400点券"
+          }
+        }
+      ]
+    },
+    {
+      "idKey": "n_jpX0ojtpmLivWt-H3B9jmxkbRm0S_xxnwvjmS816c",
+      "idMasked": "127***376",
+      "name": "林冬夏",
+      "aliases": [],
+      "summary": {
+        "statusLabel": "活跃成员",
+        "rewardCount": 1,
+        "deputyTermCount": 0,
+        "firstRecordDate": "2026-12-07",
+        "lastRecordDate": "2026-12-07"
+      },
+      "timeline": [
+        {
+          "type": "reward",
+          "sortDate": "2026-12-07",
+          "periodLabel": "2026年 · 第49周",
+          "title": "活跃奖励",
+          "detail": "快乐水*1",
+          "familyWeekly": {
+            "season": "2026下",
+            "weekLabel": "第49周",
+            "dateRange": "12.07–12.13",
+            "rank": 41,
+            "reward": "2000白金币"
+          },
+          "familyMonthly": null
+        }
+      ]
+    },
+    {
+      "idKey": "YrbA1cdrmDbC5H64P_fbSH0PZDU4ZogeB-k9REt-0wg",
+      "idMasked": "251***057",
+      "name": "鯰",
+      "aliases": [],
+      "summary": {
+        "statusLabel": "活跃成员",
+        "rewardCount": 1,
+        "deputyTermCount": 0,
+        "firstRecordDate": "2026-12-07",
+        "lastRecordDate": "2026-12-07"
+      },
+      "timeline": [
+        {
+          "type": "reward",
+          "sortDate": "2026-12-07",
+          "periodLabel": "2026年 · 第49周",
+          "title": "活跃奖励",
+          "detail": "快乐水*1",
+          "familyWeekly": {
+            "season": "2026下",
+            "weekLabel": "第49周",
+            "dateRange": "12.07–12.13",
+            "rank": 41,
+            "reward": "2000白金币"
+          },
+          "familyMonthly": null
+        }
+      ]
+    },
+    {
+      "idKey": "np0TMxPcibgTwDsMidCVeAdYTpAHyeB70efFwxeN3v0",
+      "idMasked": "137***761",
+      "name": "碎星",
+      "aliases": [],
+      "summary": {
+        "statusLabel": "活跃成员",
+        "rewardCount": 1,
+        "deputyTermCount": 0,
+        "firstRecordDate": "2026-12-07",
+        "lastRecordDate": "2026-12-07"
+      },
+      "timeline": [
+        {
+          "type": "reward",
+          "sortDate": "2026-12-07",
+          "periodLabel": "2026年 · 第49周",
+          "title": "活跃奖励",
+          "detail": "快乐水*1",
+          "familyWeekly": {
+            "season": "2026下",
+            "weekLabel": "第49周",
+            "dateRange": "12.07–12.13",
+            "rank": 41,
+            "reward": "2000白金币"
+          },
+          "familyMonthly": null
+        }
+      ]
+    },
+    {
+      "idKey": "SHgcGk8tOAnhU0WjOAy2Mla-ADD-u4V-1dcNPVC_eHM",
+      "idMasked": "188***985",
+      "name": "Ax50啊风",
+      "aliases": [],
+      "summary": {
+        "statusLabel": "曾任副组长",
+        "rewardCount": 0,
+        "deputyTermCount": 1,
+        "firstRecordDate": "2026-04-12",
+        "lastRecordDate": "2026-05-03"
+      },
+      "timeline": [
+        {
+          "type": "deputy-end",
+          "sortDate": "2026-05-03",
+          "periodLabel": "2026-05-03",
+          "title": "卸任副组长",
+          "detail": "任期 21 天",
+          "familyWeekly": {
+            "season": "2026上",
+            "weekLabel": "第18周",
+            "dateRange": "04.27–05.03",
+            "rank": 44,
+            "reward": "2000白金币"
+          },
+          "familyMonthly": {
+            "year": 2026,
+            "monthLabel": "5月",
+            "rank": 43,
+            "reward": "400点券"
+          }
+        },
+        {
+          "type": "deputy-start",
+          "sortDate": "2026-04-12",
+          "periodLabel": "2026-04-12",
+          "title": "担任副组长",
+          "detail": "卸任",
+          "familyWeekly": {
+            "season": "2026上",
+            "weekLabel": "第15周",
+            "dateRange": "04.06–04.12",
+            "rank": 65,
+            "reward": "2000白金币"
+          },
+          "familyMonthly": {
+            "year": 2026,
+            "monthLabel": "4月",
+            "rank": 65,
+            "reward": "400点券"
+          }
+        }
+      ]
+    },
+    {
+      "idKey": "h7XXiCr0MD-RlKU2BvzWRELdMggE1AdhudZP_WjV9qM",
+      "idMasked": "197***725",
+      "name": "墨鸢迎尘缘",
+      "aliases": [],
+      "summary": {
+        "statusLabel": "在任副组长",
+        "rewardCount": 0,
+        "deputyTermCount": 1,
+        "firstRecordDate": "2026-04-18",
+        "lastRecordDate": "2026-04-18"
+      },
+      "timeline": [
+        {
+          "type": "deputy-start",
+          "sortDate": "2026-04-18",
+          "periodLabel": "2026-04-18",
+          "title": "担任副组长",
+          "detail": "在任",
+          "familyWeekly": {
+            "season": "2026上",
+            "weekLabel": "第16周",
+            "dateRange": "04.13–04.19",
+            "rank": 67,
+            "reward": "2000白金币"
+          },
+          "familyMonthly": {
+            "year": 2026,
+            "monthLabel": "4月",
+            "rank": 65,
+            "reward": "400点券"
+          }
+        }
+      ]
+    },
+    {
+      "idKey": "K3YIy2Q8GP_M19PudYgxu9y7dUFGGEd7Az5UGXk9Jd4",
+      "idMasked": "183***598",
+      "name": "莫离",
+      "aliases": [],
+      "summary": {
+        "statusLabel": "曾任副组长",
+        "rewardCount": 0,
+        "deputyTermCount": 1,
+        "firstRecordDate": "2026-03-29",
+        "lastRecordDate": "2026-04-12"
+      },
+      "timeline": [
+        {
+          "type": "deputy-end",
+          "sortDate": "2026-04-12",
+          "periodLabel": "2026-04-12",
+          "title": "卸任副组长",
+          "detail": "任期 14 天",
+          "familyWeekly": {
+            "season": "2026上",
+            "weekLabel": "第15周",
+            "dateRange": "04.06–04.12",
+            "rank": 65,
+            "reward": "2000白金币"
+          },
+          "familyMonthly": {
+            "year": 2026,
+            "monthLabel": "4月",
+            "rank": 65,
+            "reward": "400点券"
+          }
+        },
+        {
+          "type": "deputy-start",
+          "sortDate": "2026-03-29",
+          "periodLabel": "2026-03-29",
+          "title": "担任副组长",
+          "detail": "卸任",
+          "familyWeekly": {
+            "season": "2026上",
+            "weekLabel": "第13周",
+            "dateRange": "03.23–03.29",
+            "rank": 68,
+            "reward": "2000白金币"
+          },
+          "familyMonthly": {
+            "year": 2026,
+            "monthLabel": "3月",
+            "rank": 125,
+            "reward": "200点券"
+          }
+        }
+      ]
+    },
+    {
+      "idKey": "yb_4InBQiDaIrotPAuNoWG7ZkPS-CRtp5bBFRyeVyYg",
+      "idMasked": "249****620",
+      "name": "那年夏天",
+      "aliases": [],
+      "summary": {
+        "statusLabel": "曾任副组长",
+        "rewardCount": 0,
+        "deputyTermCount": 1,
+        "firstRecordDate": "2026-03-01",
+        "lastRecordDate": "2026-03-29"
+      },
+      "timeline": [
+        {
+          "type": "deputy-end",
+          "sortDate": "2026-03-29",
+          "periodLabel": "2026-03-29",
+          "title": "卸任副组长",
+          "detail": "任期 28 天",
+          "familyWeekly": {
+            "season": "2026上",
+            "weekLabel": "第13周",
+            "dateRange": "03.23–03.29",
+            "rank": 68,
+            "reward": "2000白金币"
+          },
+          "familyMonthly": {
+            "year": 2026,
+            "monthLabel": "3月",
+            "rank": 125,
+            "reward": "200点券"
+          }
+        },
+        {
+          "type": "deputy-start",
+          "sortDate": "2026-03-01",
+          "periodLabel": "2026-03-01",
+          "title": "担任副组长",
+          "detail": "卸任",
+          "familyWeekly": {
+            "season": "2026上",
+            "weekLabel": "第9周",
+            "dateRange": "02.23–03.01",
+            "rank": 154,
+            "reward": "1000白金币"
+          },
+          "familyMonthly": {
+            "year": 2026,
+            "monthLabel": "3月",
+            "rank": 125,
+            "reward": "200点券"
+          }
+        }
+      ]
+    }
+  ]
+}

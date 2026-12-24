@@ -1,0 +1,367 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import memberIndex from '../data/member-index.generated.json';
+
+const indexJson = JSON.stringify(memberIndex);
+---
+
+<BaseLayout title="成员检索" description="按完整成员 ID 检索家族档案记录。">
+  <header class="page-head">
+    <div class="page">
+      <h1 class="page-title">成员检索</h1>
+    </div>
+  </header>
+
+  <section class="sec">
+    <div class="page">
+      <form class="search-form" data-search-form novalidate>
+        <label class="search-label" for="member-id-input">成员 ID</label>
+        <div class="search-row">
+          <input
+            id="member-id-input"
+            class="search-input"
+            type="text"
+            inputmode="numeric"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="输入完整成员 ID"
+            aria-describedby="search-hint"
+          />
+          <button class="btn btn-primary" type="submit">检索</button>
+        </div>
+        <p class="search-hint" id="search-hint">仅在本机校验，不保存输入。</p>
+      </form>
+
+      <div class="search-result" data-search-result aria-live="polite"></div>
+    </div>
+  </section>
+
+  <script type="application/json" id="member-index-data" set:html={indexJson}></script>
+
+  <script>
+    type MemberIndex = {
+      kdf: { iterations: number; salt: string; hash: string; keyLengthBits: number };
+      members: {
+        idKey: string;
+        idMasked: string | null;
+        name: string;
+        aliases: string[];
+        summary: {
+          statusLabel: string;
+          rewardCount: number;
+          deputyTermCount: number;
+          firstRecordDate: string | null;
+          lastRecordDate: string | null;
+        };
+        timeline: {
+          type: string;
+          periodLabel: string;
+          title: string;
+          detail: string;
+          familyWeekly: { season: string; weekLabel: string; rank: number | null } | null;
+          familyMonthly: { year: number | null; monthLabel: string; rank: number | null } | null;
+        }[];
+      }[];
+    };
+
+    const form = document.querySelector<HTMLFormElement>('[data-search-form]');
+    const input = document.getElementById('member-id-input') as HTMLInputElement | null;
+    const result = document.querySelector<HTMLElement>('[data-search-result]');
+    const dataNode = document.getElementById('member-index-data');
+    const index: MemberIndex = dataNode?.textContent
+      ? (JSON.parse(dataNode.textContent) as MemberIndex)
+      : { kdf: { iterations: 210000, salt: '', hash: 'SHA-256', keyLengthBits: 256 }, members: [] };
+
+    function toBase64Url(bytes: Uint8Array): string {
+      let binary = '';
+      bytes.forEach((byte) => {
+        binary += String.fromCharCode(byte);
+      });
+      return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+
+    async function computeIdKey(normalized: string): Promise<string> {
+      const encoder = new TextEncoder();
+      const key = await crypto.subtle.importKey('raw', encoder.encode(normalized), 'PBKDF2', false, [
+        'deriveBits',
+      ]);
+      const bits = await crypto.subtle.deriveBits(
+        {
+          name: 'PBKDF2',
+          salt: encoder.encode(index.kdf.salt),
+          iterations: index.kdf.iterations,
+          hash: index.kdf.hash,
+        },
+        key,
+        index.kdf.keyLengthBits,
+      );
+      return toBase64Url(new Uint8Array(bits));
+    }
+
+    function addText(parent: HTMLElement, tag: string, className: string, text: string) {
+      const node = document.createElement(tag);
+      node.className = className;
+      node.textContent = text;
+      parent.appendChild(node);
+      return node;
+    }
+
+    function rankText(
+      label: string,
+      ref: { rank: number | null; season?: string; weekLabel?: string; year?: number | null; monthLabel?: string } | null,
+      kind: 'week' | 'month',
+    ): string {
+      if (!ref) return `${label} 未归档`;
+      const rank = typeof ref.rank === 'number' ? `第 ${ref.rank} 名` : '名次待核对';
+      const period =
+        kind === 'week'
+          ? `${ref.season ?? ''} ${ref.weekLabel ?? ''}`.trim()
+          : `${ref.year === null || ref.year === undefined ? '年份待核对' : `${ref.year}年`}${ref.monthLabel ?? ''}`;
+      return `${label} ${period} · ${rank}`;
+    }
+
+    function renderMember(member: MemberIndex['members'][number]) {
+      if (!result) return;
+      result.replaceChildren();
+
+      const head = document.createElement('div');
+      head.className = 'member-head';
+      addText(head, 'h2', 'member-name', member.name);
+      const meta = `ID ${member.idMasked ?? '待核对'} · ${member.summary.statusLabel}`;
+      addText(head, 'p', 'member-meta mono', meta);
+      if (member.aliases.length > 0) {
+        addText(head, 'p', 'member-meta mono', `曾用名 ${member.aliases.join('、')}`);
+      }
+
+      const stats = document.createElement('dl');
+      stats.className = 'member-stats';
+      const stat = (label: string, value: string) => {
+        const item = document.createElement('div');
+        addText(item, 'dt', 'stat-label', label);
+        addText(item, 'dd', 'stat-value mono', value);
+        stats.appendChild(item);
+      };
+      stat('活跃奖励', `${member.summary.rewardCount} 次`);
+      stat('任职段数', `${member.summary.deputyTermCount} 段`);
+      stat(
+        '记录范围',
+        member.summary.firstRecordDate && member.summary.lastRecordDate
+          ? `${member.summary.firstRecordDate} 至 ${member.summary.lastRecordDate}`
+          : '待核对',
+      );
+      head.appendChild(stats);
+      result.appendChild(head);
+
+      const list = document.createElement('ol');
+      list.className = 'timeline';
+      member.timeline.forEach((event) => {
+        const item = document.createElement('li');
+        item.className = 'tl-item';
+        const top = document.createElement('div');
+        top.className = 'tl-top';
+        addText(top, 'span', 'tl-date mono', event.periodLabel);
+        addText(top, 'span', 'tl-title', event.title);
+        addText(top, 'span', 'tl-detail mono', event.detail);
+        item.appendChild(top);
+
+        const ranks = document.createElement('div');
+        ranks.className = 'tl-ranks';
+        addText(ranks, 'span', 'tl-rank', rankText('家族周排名', event.familyWeekly, 'week'));
+        if (event.type !== 'reward') {
+          addText(ranks, 'span', 'tl-rank', rankText('家族月排名', event.familyMonthly, 'month'));
+        }
+        item.appendChild(ranks);
+        list.appendChild(item);
+      });
+      result.appendChild(list);
+    }
+
+    function showMessage(text: string) {
+      if (!result) return;
+      result.replaceChildren();
+      addText(result, 'p', 'search-message', text);
+    }
+
+    form?.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const normalized = (input?.value ?? '').normalize('NFKC').trim();
+      if (!/^\d+$/.test(normalized)) {
+        showMessage('请输入完整数字 ID');
+        return;
+      }
+      if (!crypto.subtle) {
+        showMessage('当前环境不支持安全检索，请通过 HTTPS 访问。');
+        return;
+      }
+      showMessage('正在本机校验…');
+      try {
+        const idKey = await computeIdKey(normalized);
+        const member = index.members.find((item) => item.idKey === idKey);
+        if (!member) {
+          showMessage('未找到对应档案，请核对完整 ID');
+          return;
+        }
+        renderMember(member);
+      } catch {
+        showMessage('本机校验失败，请重试。');
+      }
+    });
+  </script>
+</BaseLayout>
+
+<style>
+  .search-form {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    max-width: 520px;
+    padding-bottom: 22px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .search-label {
+    font-size: 0.72rem;
+    letter-spacing: 0.1em;
+    color: var(--text-dim);
+  }
+
+  .search-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .search-input {
+    flex: 1 1 190px;
+    min-width: 0;
+    padding: 10px 12px;
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 0.9rem;
+    letter-spacing: 0.04em;
+  }
+
+  .search-input::placeholder {
+    color: var(--text-faint);
+    letter-spacing: 0.02em;
+  }
+
+  .search-hint {
+    font-size: 0.7rem;
+    letter-spacing: 0.02em;
+    color: var(--text-faint);
+  }
+
+  .search-result {
+    margin-top: 22px;
+  }
+
+  .search-message {
+    font-size: 0.9rem;
+    color: var(--text-dim);
+  }
+
+  .member-head {
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .member-name {
+    font-family: var(--font-serif);
+    font-size: clamp(1.5rem, 3vw, 1.9rem);
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    color: var(--text);
+  }
+
+  .member-meta {
+    margin-top: 6px;
+    font-size: 0.72rem;
+    letter-spacing: 0.04em;
+    color: var(--text-faint);
+  }
+
+  .member-stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 30px;
+    margin-top: 14px;
+  }
+
+  .member-stats div {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+
+  .stat-label {
+    font-size: 0.7rem;
+    letter-spacing: 0.06em;
+    color: var(--text-faint);
+  }
+
+  .stat-value {
+    font-size: 0.86rem;
+    color: var(--text);
+  }
+
+  .timeline {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .tl-item {
+    padding: 14px 0 14px 16px;
+    border-bottom: 1px solid var(--border);
+    border-left: 1px solid var(--border-strong);
+  }
+
+  .tl-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 14px;
+  }
+
+  .tl-date {
+    font-size: 0.7rem;
+    letter-spacing: 0.03em;
+    color: var(--text-faint);
+  }
+
+  .tl-title {
+    font-size: 0.92rem;
+    color: var(--text);
+  }
+
+  .tl-detail {
+    font-size: 0.72rem;
+    color: var(--text-dim);
+  }
+
+  .tl-ranks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 18px;
+    margin-top: 7px;
+  }
+
+  .tl-rank {
+    font-size: 0.76rem;
+    letter-spacing: 0.01em;
+    color: var(--text-dim);
+  }
+
+  @media (max-width: 560px) {
+    .search-input {
+      flex: 1 1 100%;
+    }
+
+    .search-row .btn {
+      width: 100%;
+    }
+  }
+</style>

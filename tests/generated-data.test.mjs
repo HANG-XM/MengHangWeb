@@ -6,12 +6,52 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const JSON_FILE = path.join(ROOT, 'src', 'data', 'clan.generated.json');
+const MEMBER_FILE = path.join(ROOT, 'src', 'data', 'member-index.generated.json');
 
 const raw = await readFile(JSON_FILE, 'utf8');
 const data = JSON.parse(raw);
+const memberRaw = await readFile(MEMBER_FILE, 'utf8');
+const memberIndex = JSON.parse(memberRaw);
 
-test('生成数据中不含完整成员 ID', () => {
-  assert.equal((raw.match(/\d{9,}/g) ?? []).length, 0, '生成数据里出现了 9 位以上数字串');
+test('两个生成文件都不含完整成员 ID', () => {
+  assert.equal((raw.match(/\d{9,}/g) ?? []).length, 0, 'clan.generated.json 出现 9 位以上数字串');
+  assert.equal(
+    (memberRaw.match(/\d{9,}/g) ?? []).length,
+    0,
+    'member-index.generated.json 出现 9 位以上数字串',
+  );
+});
+
+test('成员索引只含 idKey 与 idMasked，无明文字段', () => {
+  assert.ok(memberIndex.members.length > 0, '成员索引为空');
+  assert.ok(!/"(id|rawId|fullId)"/.test(memberRaw), '成员索引中存在明文字段');
+  for (const member of memberIndex.members) {
+    assert.ok(typeof member.idKey === 'string' && member.idKey.length === 43, 'idKey 长度异常');
+    assert.ok(member.idMasked === null || member.idMasked.includes('*'), `未脱敏：${member.idMasked}`);
+  }
+});
+
+test('成员索引的时间线只包含三类事件且按日期倒序', () => {
+  const allowed = new Set(['deputy-start', 'deputy-end', 'reward']);
+  for (const member of memberIndex.members) {
+    let previous = null;
+    for (const event of member.timeline) {
+      assert.ok(allowed.has(event.type), `未知事件类型：${event.type}`);
+      assert.ok(!('year' in event) && !('week' in event), '时间线事件残留内部字段');
+      if (previous?.sortDate && event.sortDate) {
+        assert.ok(event.sortDate <= previous.sortDate, `${member.name} 的时间线未按日期倒序`);
+      }
+      if (previous?.sortDate && !event.sortDate) {
+        // 无日期事件只能出现在有日期事件之后
+        previous = { sortDate: null };
+        continue;
+      }
+      if (previous && previous.sortDate === null && event.sortDate) {
+        assert.fail(`${member.name} 的无日期事件排在了有日期事件之前`);
+      }
+      previous = event;
+    }
+  }
 });
 
 test('活跃奖励只保留脱敏 ID', () => {

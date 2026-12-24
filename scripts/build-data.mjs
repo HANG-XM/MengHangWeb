@@ -8,6 +8,7 @@
  * - 结构性错误（文件损坏、缺表、缺表头）直接失败；单行异常保留原始值并告警。
  */
 import ExcelJS from 'exceljs';
+import { pbkdf2Sync } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -19,6 +20,7 @@ const SOURCE_FILE = SOURCE_ARG ? path.basename(SOURCE_ARG) : 'Clan.xlsx';
 const SOURCE = SOURCE_ARG ?? path.join(ROOT, SOURCE_FILE);
 const OUT_DIR = path.join(ROOT, 'src', 'data');
 const OUT_FILE = path.join(OUT_DIR, 'clan.generated.json');
+const MEMBER_OUT_FILE = path.join(OUT_DIR, 'member-index.generated.json');
 
 /** @type {Array<{code: string, message: string, sheet?: string, row?: number}>} */
 const warnings = [];
@@ -605,6 +607,10 @@ function buildRewards(sheet) {
       needsReview: issues.length > 0,
       sourceRow: r,
     });
+
+    if (id !== null) {
+      memberFacts.push({ id, kind: 'reward', name: name || null, year, week, weekLabel, reward, sourceRow: r });
+    }
   }
 
   return groupRewards(rows);
@@ -726,6 +732,20 @@ function buildLeaders(sheet) {
       issues,
       sourceRow: r,
     });
+
+    if (id !== null) {
+      memberFacts.push({
+        id,
+        kind: 'deputy',
+        name: name || null,
+        status: status || (onDuty ? '在任' : '状态待核对'),
+        isCurrent: onDuty,
+        startDate: start.iso,
+        endDate,
+        tenureDays,
+        sourceRow: r,
+      });
+    }
   }
 
   const byStartDesc = (a, b) => {
@@ -946,6 +966,259 @@ function buildCards(sheet) {
   return kinds;
 }
 
+/* --------------------------------- 成员检索索引 -------------------------------- */
+
+/** 完整 ID 只在构建内存中短暂存在，绝不写入任何输出文件。 */
+const memberFacts = [];
+
+/** 成员检索的 KDF 参数：Node 构建端与浏览器 WebCrypto 端必须逐位一致。 */
+export const MEMBER_KDF = {
+  algorithm: 'PBKDF2',
+  hash: 'SHA-256',
+  iterations: 210000,
+  salt: 'menghang-member-search-v1',
+  keyLengthBits: 256,
+  encoding: 'base64url',
+};
+
+/** 规范化成员 ID：NFKC + trim，只接受纯数字，保留前导零。 */
+export function normalizeMemberId(value) {
+  const text = String(value ?? '').normalize('NFKC').trim();
+  return /^\d+$/.test(text) ? text : null;
+}
+
+/** 不可逆 idKey：PBKDF2-HMAC-SHA256 → 无填充 base64url。 */
+export function computeIdKey(id) {
+  const normalized = normalizeMemberId(id);
+  if (normalized === null) return null;
+  return pbkdf2Sync(
+    normalized,
+    Buffer.from(MEMBER_KDF.salt, 'utf8'),
+    MEMBER_KDF.iterations,
+    MEMBER_KDF.keyLengthBits / 8,
+    'sha256',
+  ).toString('base64url');
+}
+
+const weeklyWeekLabel = (record) =>
+  typeof record.week === 'number' ? `第${record.week}周` : record.weekLabel || '周次待核对';
+
+const weeklyDateRange = (record) => {
+  if (record.startDate && record.endDate) {
+    const start = record.startDate.slice(5).replace('-', '.');
+    const end = record.endDate.slice(5).replace('-', '.');
+    return `${start}–${end}`;
+  }
+  return record.dateRange || '待核对';
+};
+
+const toWeeklyRef = (record) =>
+  record === null
+    ? null
+    : {
+        season: record.season,
+        weekLabel: weeklyWeekLabel(record),
+        dateRange: weeklyDateRange(record),
+        rank: record.rank,
+        reward: record.reward,
+      };
+
+const toMonthlyRef = (record) =>
+  record === null
+    ? null
+    : {
+        year: record.year,
+        monthLabel: record.monthLabel,
+        rank: record.rank,
+        reward: record.reward,
+      };
+
+/** 周排名按日期精确覆盖匹配；多条命中取结束日期最新者，再取行号较小者。 */
+export function matchWeeklyForDate(weekly, date) {
+  if (!date) return null;
+  const hits = weekly.filter(
+    (item) =>
+      item.startDate &&
+      item.endDate &&
+      typeof item.rank === 'number' &&
+      item.startDate <= date &&
+      date <= item.endDate,
+  );
+  if (hits.length === 0) return null;
+  hits.sort((a, b) => {
+    if (a.endDate !== b.endDate) return a.endDate < b.endDate ? 1 : -1;
+    return a.sourceRow - b.sourceRow;
+  });
+  return hits[0];
+}
+
+export function findWeeklyForDate(weekly, date) {
+  return toWeeklyRef(matchWeeklyForDate(weekly, date));
+}
+
+/** 月排名按 year + month 精确匹配，不取相邻月份。 */
+export function matchMonthlyForDate(monthly, year, month) {
+  if (typeof year !== 'number' || typeof month !== 'number') return null;
+  return monthly.find((item) => item.year === year && item.month === month) ?? null;
+}
+
+export function findMonthlyForDate(monthly, year, month) {
+  return toMonthlyRef(matchMonthlyForDate(monthly, year, month));
+}
+
+/** 活跃奖励按 year + week 匹配周排名；多条时优先有效日期记录。 */
+export function matchWeeklyForYearWeek(weekly, year, week) {
+  if (typeof year !== 'number' || typeof week !== 'number') return null;
+  const hits = weekly.filter((item) => item.year === year && item.week === week);
+  if (hits.length === 0) return null;
+  const valid = hits.filter((item) => Boolean(item.endDate));
+  const pool = valid.length > 0 ? valid : hits;
+  pool.sort((a, b) => {
+    if (a.endDate && b.endDate && a.endDate !== b.endDate) return a.endDate < b.endDate ? 1 : -1;
+    if (a.endDate && !b.endDate) return -1;
+    if (!a.endDate && b.endDate) return 1;
+    return a.sourceRow - b.sourceRow;
+  });
+  return pool[0];
+}
+
+export function findWeeklyForYearWeek(weekly, year, week) {
+  return toWeeklyRef(matchWeeklyForYearWeek(weekly, year, week));
+}
+
+const monthOf = (isoDate) => (isoDate ? Number(isoDate.slice(5, 7)) : null);
+const yearOf = (isoDate) => (isoDate ? Number(isoDate.slice(0, 4)) : null);
+
+const EVENT_ORDER = { 'deputy-start': 0, 'deputy-end': 0, reward: 1 };
+
+/**
+ * 纯函数：按完整 ID 合并副组长与活跃奖励，生成成员索引。
+ * 输出只含 idKey 与 idMasked，不含任何完整 ID 字段。
+ */
+export function buildMemberIndex(facts, weekly, monthly, generatedAt = new Date().toISOString()) {
+  /** @type {Map<string, any[]>} */
+  const byId = new Map();
+  for (const fact of facts) {
+    if (!fact.id) continue;
+    if (!byId.has(fact.id)) byId.set(fact.id, []);
+    byId.get(fact.id).push(fact);
+  }
+
+  const members = [];
+
+  for (const [id, list] of byId) {
+    const events = [];
+    /** @type {{name: string, date: string|null}[]} */
+    const names = [];
+
+    for (const fact of list) {
+      if (fact.kind === 'deputy') {
+        names.push({ name: fact.name ?? '', date: fact.startDate ?? null });
+        events.push({
+          type: 'deputy-start',
+          sortDate: fact.startDate ?? null,
+          periodLabel: fact.startDate ?? '日期待核对',
+          title: '担任副组长',
+          detail: fact.isCurrent ? '在任' : fact.status || '已卸任',
+          familyWeekly: findWeeklyForDate(weekly, fact.startDate),
+          familyMonthly: findMonthlyForDate(monthly, yearOf(fact.startDate), monthOf(fact.startDate)),
+        });
+        if (fact.endDate) {
+          names.push({ name: fact.name ?? '', date: fact.endDate });
+          events.push({
+            type: 'deputy-end',
+            sortDate: fact.endDate,
+            periodLabel: fact.endDate,
+            title: '卸任副组长',
+            detail:
+              fact.tenureDays === null ? '任期天数待核对' : `任期 ${fact.tenureDays} 天`,
+            familyWeekly: findWeeklyForDate(weekly, fact.endDate),
+            familyMonthly: findMonthlyForDate(monthly, yearOf(fact.endDate), monthOf(fact.endDate)),
+          });
+        }
+      } else {
+        const weekRecord = matchWeeklyForYearWeek(weekly, fact.year, fact.week);
+        const weekMatch = toWeeklyRef(weekRecord);
+        names.push({ name: fact.name ?? '', date: weekRecord?.startDate ?? null });
+        events.push({
+          type: 'reward',
+          sortDate: weekRecord?.startDate ?? null,
+          periodLabel: `${fact.year === null ? '年份待核对' : `${fact.year}年`} · ${
+            typeof fact.week === 'number' ? `第${fact.week}周` : fact.weekLabel || '周次待核对'
+          }`,
+          title: '活跃奖励',
+          detail: fact.reward ?? '待核对',
+          familyWeekly: weekMatch,
+          familyMonthly: null,
+          year: fact.year,
+          week: fact.week,
+        });
+      }
+    }
+
+    events.sort((a, b) => {
+      if (a.sortDate && b.sortDate && a.sortDate !== b.sortDate) return a.sortDate < b.sortDate ? 1 : -1;
+      if (a.sortDate && !b.sortDate) return -1;
+      if (!a.sortDate && b.sortDate) return 1;
+      const orderDiff = EVENT_ORDER[a.type] - EVENT_ORDER[b.type];
+      if (orderDiff !== 0) return orderDiff;
+      if (a.type === 'reward' && b.type === 'reward') {
+        const ay = a.year ?? -Infinity;
+        const by = b.year ?? -Infinity;
+        if (ay !== by) return by - ay;
+        const aw = a.week ?? -Infinity;
+        const bw = b.week ?? -Infinity;
+        if (aw !== bw) return bw - aw;
+      }
+      return 0;
+    });
+
+    const named = names.filter((item) => item.name);
+    named.sort((a, b) => {
+      if (a.date && b.date && a.date !== b.date) return a.date < b.date ? 1 : -1;
+      if (a.date && !b.date) return -1;
+      if (!a.date && b.date) return 1;
+      return 0;
+    });
+    const primaryName = named[0]?.name ?? '名称待核对';
+    const aliases = [...new Set(named.map((item) => item.name))].filter((name) => name !== primaryName);
+
+    const deputyFacts = list.filter((fact) => fact.kind === 'deputy');
+    const statusLabel =
+      deputyFacts.some((fact) => fact.isCurrent)
+        ? '在任副组长'
+        : deputyFacts.length > 0
+          ? '曾任副组长'
+          : '活跃成员';
+
+    const dates = events.map((event) => event.sortDate).filter((value) => Boolean(value));
+    dates.sort();
+
+    members.push({
+      idKey: computeIdKey(id),
+      idMasked: maskId(id),
+      name: primaryName,
+      aliases,
+      summary: {
+        statusLabel,
+        rewardCount: list.filter((fact) => fact.kind === 'reward').length,
+        deputyTermCount: deputyFacts.length,
+        firstRecordDate: dates[0] ?? null,
+        lastRecordDate: dates[dates.length - 1] ?? null,
+      },
+      timeline: events.map(({ year, week, ...event }) => event),
+    });
+  }
+
+  members.sort((a, b) => {
+    const byDate = (b.summary.lastRecordDate ?? '').localeCompare(a.summary.lastRecordDate ?? '');
+    if (byDate !== 0) return byDate;
+    return a.name.localeCompare(b.name, 'zh-CN');
+  });
+
+  return { kdf: MEMBER_KDF, generatedAt, members };
+}
+
 /* ------------------------------------ 主流程 ---------------------------------- */
 
 async function main() {
@@ -999,14 +1272,24 @@ async function main() {
 
   const json = `${JSON.stringify(output, null, 2)}\n`;
 
-  // 安全网：确保完整 ID 没有被写进公开 JSON。
-  const leakedId = findSensitiveIdInJson(json, sensitiveIds);
-  if (leakedId) {
-    fail(`完整成员 ID（${leakedId.slice(0, 3)}***）出现在输出 JSON 中，已中断构建`);
+  // 成员索引：完整 ID 只在内存中参与合并与哈希，输出仅含 idKey / idMasked
+  const memberIndex = buildMemberIndex(memberFacts, weekly, monthly, output.meta.generatedAt);
+  const memberJson = `${JSON.stringify(memberIndex, null, 2)}\n`;
+
+  // 安全网：确保完整 ID 没有被写进任何公开 JSON。
+  for (const [label, text] of [
+    [path.basename(OUT_FILE), json],
+    [path.basename(MEMBER_OUT_FILE), memberJson],
+  ]) {
+    const leakedId = findSensitiveIdInJson(text, sensitiveIds);
+    if (leakedId) {
+      fail(`完整成员 ID（${leakedId.slice(0, 3)}***）出现在 ${label} 中，已中断构建`);
+    }
   }
 
   await fs.mkdir(OUT_DIR, { recursive: true });
   await fs.writeFile(OUT_FILE, json, 'utf8');
+  await fs.writeFile(MEMBER_OUT_FILE, memberJson, 'utf8');
 
   const latestWeekly = weekly[0];
   const latestMonthly = monthly[0];
@@ -1033,6 +1316,9 @@ async function main() {
     `  副组长 ${leaders.current.length} 人在任 / 共 ${leaders.history.length} 条任职记录`,
   );
   console.log(`  道具卡 ${cards.length} 个卡种 / 共 ${output.meta.counts.cardLevels} 级`);
+  console.log(
+    `  成员索引 ${memberIndex.members.length} 人 → ${path.relative(ROOT, MEMBER_OUT_FILE)}`,
+  );
 
   if (warnings.length > 0) {
     console.log(`\n  ⚠ 数据告警 ${warnings.length} 条（不阻断构建）：`);

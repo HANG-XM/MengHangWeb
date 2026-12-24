@@ -10,7 +10,9 @@ import type {
 
 export const clan = generated as unknown as ClanData;
 
-export const latestWeekly: WeeklyRecord | null = clan.weekly[0] ?? null;
+/** 最新一期只认结束日期有效的记录，避免误填数据被当成最新 */
+export const latestWeekly: WeeklyRecord | null =
+  clan.weekly.find((item) => Boolean(item.endDate)) ?? null;
 export const latestMonthly: MonthlyRecord | null = clan.monthly[0] ?? null;
 export const latestRewardGroup: RewardGroup | null = clan.rewardGroups[0] ?? null;
 export const currentLeaders: LeaderRecord[] = clan.leaders.current;

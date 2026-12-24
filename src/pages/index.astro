@@ -4,7 +4,6 @@ import TrendChart from '../components/TrendChart.astro';
 import { siteConfig } from '../data/site.config';
 import { withBase } from '../lib/url';
 import {
-  allLevelRangeLabel,
   cardKinds,
   cardTotalsNote,
   currentLeaders,
@@ -41,7 +40,7 @@ const sparkBars = spark.map((item, index) => ({
   isLast: index === spark.length - 1,
 }));
 
-const cardNote = `${cardTotalsNote} · 逐级 ${allLevelRangeLabel ?? '—'} 级见「卡牌升级」`;
+const cardNote = cardTotalsNote;
 ---
 
 <BaseLayout
@@ -50,7 +49,6 @@ const cardNote = `${cardTotalsNote} · 逐级 ${allLevelRangeLabel ?? '—'} 级
 >
   <div class="page">
     <div class="topline">
-      <p class="kicker">夜航档案 / Night Archive</p>
       <p class="topline-stamp mono">截至 {latestWeekly?.endDate ?? '—'}</p>
     </div>
 
@@ -58,10 +56,7 @@ const cardNote = `${cardTotalsNote} · 逐级 ${allLevelRangeLabel ?? '—'} 级
       <section class="tile t-hero">
         <h1 class="wordmark reveal">梦杭家族</h1>
         <p class="tagline reveal" style="--d:0.06s">记录并肩，见证荣誉</p>
-        <p class="hero-lede reveal" style="--d:0.12s">
-          每一期排名、每一次奖励、每一段任职，都按原始记录归档。数字会变，档案留下。
-        </p>
-        <div class="hero-actions reveal" style="--d:0.18s">
+        <div class="hero-actions reveal" style="--d:0.12s">
           <a class="btn btn-primary" href={withBase('/rankings')}>
             查看排名档案
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" aria-hidden="true">
@@ -70,7 +65,6 @@ const cardNote = `${cardTotalsNote} · 逐级 ${allLevelRangeLabel ?? '—'} 级
           </a>
           <a class="btn btn-ghost" href={withBase('/rewards')}>活跃奖励</a>
         </div>
-        <p class="hero-note mono reveal" style="--d:0.24s">成员 ID 已脱敏 · 按期归档 · 每一项记录可追溯</p>
       </section>
 
       {
@@ -312,24 +306,11 @@ const cardNote = `${cardTotalsNote} · 逐级 ${allLevelRangeLabel ?? '—'} 级
     flex: 0 0 36px;
   }
 
-  .hero-lede {
-    max-width: 32ch;
-    font-size: 0.87rem;
-    line-height: 1.85;
-    color: var(--text-dim);
-  }
-
   .hero-actions {
     display: flex;
     flex-wrap: wrap;
     gap: 10px;
     margin-top: 2px;
-  }
-
-  .hero-note {
-    font-size: 0.68rem;
-    letter-spacing: 0.02em;
-    color: var(--text-faint);
   }
 
   /* 最新一期 */

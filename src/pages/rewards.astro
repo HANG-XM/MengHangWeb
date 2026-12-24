@@ -12,11 +12,7 @@ const totalMembers = groups.reduce((sum, group) => sum + group.members.length, 0
 >
   <header class="page-head">
     <div class="page">
-      <p class="kicker">Rewards</p>
       <h1 class="page-title">活跃奖励</h1>
-      <p class="page-lede">
-        按「年份 + 周号」分组，同一成员在不同周出现时分别记录，不做合并。期次并列展示，最新一期在前。
-      </p>
       <p class="page-meta">
         <span>{num(groups.length)} 个期次</span>
         <span>{num(totalMembers)} 人次</span>
@@ -29,7 +25,7 @@ const totalMembers = groups.reduce((sum, group) => sum + group.members.length, 0
     <div class="sec-head">
       <span class="sec-index">01</span>
       <h2 class="sec-title">奖励名单</h2>
-      <span class="sec-note">成员 ID 已脱敏展示</span>
+      <span class="sec-note">{num(groups.length)} 个期次</span>
     </div>
 
     {
@@ -79,10 +75,6 @@ const totalMembers = groups.reduce((sum, group) => sum + group.members.length, 0
         <p class="empty-state">暂无活跃奖励记录。</p>
       )
     }
-
-    <p class="foot-note">
-      页面只展示脱敏 ID（如 <span class="mono">203**857</span>），不提供完整 ID 复制；同一成员跨周出现时分别计入各自期次。
-    </p>
   </div>
 </BaseLayout>
 
@@ -201,16 +193,6 @@ const totalMembers = groups.reduce((sum, group) => sum + group.members.length, 0
     font-size: 0.75rem;
     color: var(--gold-text);
     white-space: nowrap;
-  }
-
-  .foot-note {
-    margin-top: 22px;
-    padding-top: 14px;
-    border-top: 1px solid var(--border);
-    font-size: 0.7rem;
-    line-height: 1.8;
-    color: var(--text-faint);
-    max-width: 72ch;
   }
 
   @media (max-width: 760px) {

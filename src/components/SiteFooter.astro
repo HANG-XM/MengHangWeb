@@ -1,18 +1,8 @@
 ---
-import { groupTitle, latestMonthly, latestRewardGroup, latestWeekly, weekText, yearText } from '../lib/clan';
-
-const parts: string[] = [];
-if (latestWeekly) parts.push(`周榜 ${latestWeekly.season} ${weekText(latestWeekly)}`);
-if (latestMonthly) parts.push(`月榜 ${yearText(latestMonthly.year)}${latestMonthly.monthLabel}`);
-if (latestRewardGroup) parts.push(`奖励 ${groupTitle(latestRewardGroup)}`);
-const period = parts.length > 0 ? parts.join(' · ') : '暂无记录';
 ---
 
 <footer class="site-footer">
   <div class="page footer-inner">
-    <p>
-      数据如有出入以家族管理团队说明为准。页面上的成员 ID 均已脱敏展示，不提供完整 ID。
-    </p>
-    <p class="footer-stamp">{period}</p>
+    <p>数据如有出入以家族管理团队说明为准。</p>
   </div>
 </footer>

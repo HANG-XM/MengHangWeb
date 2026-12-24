@@ -53,11 +53,7 @@ const rankRangeText = (values: number[]) =>
 >
   <header class="page-head">
     <div class="page">
-      <p class="kicker">Rankings</p>
       <h1 class="page-title">家族排名档案</h1>
-      <p class="page-lede">
-        名次数值越小越靠前。周排名按当周结束日期倒序，月排名按年份与月份倒序；重复周号与原始日期均按源表保留。
-      </p>
       <p class="page-meta">
         <span>周排名 {weekly.length} 条</span>
         <span>月排名 {monthly.length} 条</span>
@@ -71,7 +67,7 @@ const rankRangeText = (values: number[]) =>
       <div class="sec-head">
         <span class="sec-index">01</span>
         <h2 class="sec-title" id="weekly-title">周排名</h2>
-        <span class="sec-note">按结束日期倒序 · 共 {weekly.length} 条</span>
+        <span class="sec-note">共 {weekly.length} 条</span>
         <a class="sec-link" href="#monthly">跳到月排名 ↓</a>
       </div>
 
@@ -82,7 +78,7 @@ const rankRangeText = (values: number[]) =>
         </p>
         <TrendChart
           points={weeklyPoints}
-          caption={`最近 ${weeklyChart.length} 期有效记录 · 越靠上名次越好 · 完整数据见下表`}
+          caption={`最近 ${weeklyChart.length} 期 · 越靠上名次越好`}
           ariaLabel={`周排名趋势折线图，共 ${weeklyChart.length} 期，${rankRangeText(weeklyRange)}，纵轴越靠上名次越好。`}
         />
       </div>
@@ -166,7 +162,6 @@ const rankRangeText = (values: number[]) =>
 
       <div class="table-footband">
         <button type="button" class="more-btn" data-more>显示更多记录</button>
-        <p class="mono foot-note">每页 {PAGE_SIZE} 条 · 未启用脚本时展示全部</p>
       </div>
     </section>
 
@@ -174,7 +169,7 @@ const rankRangeText = (values: number[]) =>
       <div class="sec-head">
         <span class="sec-index">02</span>
         <h2 class="sec-title" id="monthly-title">月排名</h2>
-        <span class="sec-note">按年份与月份倒序 · 共 {monthly.length} 条</span>
+        <span class="sec-note">共 {monthly.length} 条</span>
         <a class="sec-link" href="#">回到顶部 ↑</a>
       </div>
 
@@ -185,7 +180,7 @@ const rankRangeText = (values: number[]) =>
         </p>
         <TrendChart
           points={monthlyPoints}
-          caption={`共 ${monthlyChart.length} 个有效月份 · 越靠上名次越好 · 完整数据见下表`}
+          caption={`共 ${monthlyChart.length} 个月 · 越靠上名次越好`}
           ariaLabel={`月排名趋势折线图，共 ${monthlyChart.length} 个月份，${rankRangeText(monthlyRangeValues)}，纵轴越靠上名次越好。`}
         />
       </div>
@@ -349,13 +344,6 @@ const rankRangeText = (values: number[]) =>
   .more-btn:hover {
     text-decoration: underline;
     text-underline-offset: 4px;
-  }
-
-  .foot-note {
-    font-family: var(--font-sans);
-    font-size: 0.7rem;
-    letter-spacing: 0.02em;
-    color: var(--text-faint);
   }
 
   section[id] {

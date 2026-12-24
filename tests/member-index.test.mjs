@@ -1,0 +1,190 @@
+import assert from 'node:assert/strict';
+import { webcrypto } from 'node:crypto';
+import test from 'node:test';
+
+import {
+  MEMBER_KDF,
+  buildMemberIndex,
+  computeIdKey,
+  findMonthlyForDate,
+  findWeeklyForDate,
+  findWeeklyForYearWeek,
+  normalizeMemberId,
+} from '../scripts/build-data.mjs';
+
+/** 固定样本：日期覆盖、周次、月次都可用于精确匹配 */
+const weekly = [
+  { season: '2026下', week: 50, weekLabel: '第50周', startDate: '2026-12-14', endDate: '2026-12-20', rank: 38, reward: '2000白金币', dateRange: '12.14-12.20', sourceRow: 2, year: 2026 },
+  { season: '2026下', week: 49, weekLabel: '第49周', startDate: '2026-12-07', endDate: '2026-12-13', rank: 41, reward: '2000白金币', dateRange: '12.07-12.13', sourceRow: 3, year: 2026 },
+  { season: '2026下', week: 48, weekLabel: '第48周', startDate: null, endDate: null, rank: 30, reward: '—', dateRange: '待核对', sourceRow: 4, year: 2026 },
+  { season: '2026上', week: 19, weekLabel: '第19周', startDate: '2026-05-04', endDate: '2026-05-10', rank: 45, reward: '2000白金币', dateRange: '05.04-05.10', sourceRow: 30, year: 2026 },
+];
+
+const monthly = [
+  { year: 2026, month: 11, monthLabel: '11月', rank: 26, reward: '400点券', sourceRow: 5 },
+  { year: 2026, month: 5, monthLabel: '5月', rank: 43, reward: '400点券', sourceRow: 31 },
+];
+
+/* --------------------------------- idKey -------------------------------- */
+
+test('ID 规范化：NFKC、去空白、保留前导零', () => {
+  assert.equal(normalizeMemberId('２０３６７８５７'), '20367857');
+  assert.equal(normalizeMemberId('  20367857 '), '20367857');
+  assert.equal(normalizeMemberId('0012'), '0012');
+  assert.equal(normalizeMemberId('abc'), null);
+  assert.equal(normalizeMemberId(''), null);
+});
+
+test('PBKDF2 输出与给定测试向量一致', () => {
+  assert.equal(computeIdKey('20367857'), 'a98CXSMPpmF17uYKhJLYq2kkRqAv4yeATFGCGvFOHek');
+  assert.equal(computeIdKey('107608242'), 'b4ovLv0Rwe2YHhfKqEK2dttK0Pn18bP5M0a-DXD6aAw');
+});
+
+test('WebCrypto 派生结果与 Node 端逐位一致', async () => {
+  const encoder = new TextEncoder();
+  const toBase64Url = (bytes) =>
+    Buffer.from(bytes).toString('base64url');
+
+  for (const id of ['20367857', '107608242']) {
+    const key = await webcrypto.subtle.importKey('raw', encoder.encode(id), 'PBKDF2', false, [
+      'deriveBits',
+    ]);
+    const bits = await webcrypto.subtle.deriveBits(
+      {
+        name: 'PBKDF2',
+        salt: encoder.encode(MEMBER_KDF.salt),
+        iterations: MEMBER_KDF.iterations,
+        hash: MEMBER_KDF.hash,
+      },
+      key,
+      MEMBER_KDF.keyLengthBits,
+    );
+    assert.equal(toBase64Url(new Uint8Array(bits)), computeIdKey(id));
+  }
+});
+
+/* ------------------------------ 排名精确匹配 ----------------------------- */
+
+test('周排名按日期精确覆盖匹配，边界含首尾', () => {
+  assert.equal(findWeeklyForDate(weekly, '2026-12-14').rank, 38);
+  assert.equal(findWeeklyForDate(weekly, '2026-12-20').rank, 38);
+  assert.equal(findWeeklyForDate(weekly, '2026-12-07').rank, 41);
+});
+
+test('周排名无覆盖日期时返回 null，不取邻近记录', () => {
+  assert.equal(findWeeklyForDate(weekly, '2026-12-21'), null);
+  assert.equal(findWeeklyForDate(weekly, '2026-11-30'), null);
+  assert.equal(findWeeklyForDate(weekly, null), null);
+});
+
+test('月排名按年月精确匹配，不取相邻月份', () => {
+  assert.equal(findMonthlyForDate(monthly, 2026, 11).rank, 26);
+  assert.equal(findMonthlyForDate(monthly, 2026, 5).rank, 43);
+  assert.equal(findMonthlyForDate(monthly, 2026, 12), null);
+  assert.equal(findMonthlyForDate(monthly, 2025, 11), null);
+});
+
+test('活跃奖励按 year + week 匹配，优先有效日期记录', () => {
+  assert.equal(findWeeklyForYearWeek(weekly, 2026, 49).rank, 41);
+  assert.equal(findWeeklyForYearWeek(weekly, 2026, 47), null);
+});
+
+/* -------------------------------- 成员合并 ------------------------------- */
+
+test('同一 ID 合并任职与奖励，按日期倒序，同日任职优先', () => {
+  const facts = [
+    { id: '107608242', kind: 'deputy', name: '眙萝', status: '已卸任', isCurrent: false, startDate: '2026-05-10', endDate: '2026-12-10', tenureDays: 214, sourceRow: 12 },
+    { id: '107608242', kind: 'reward', name: '眙萝', year: 2026, week: 49, weekLabel: '49周', reward: '快乐水*1', sourceRow: 40 },
+  ];
+
+  const index = buildMemberIndex(facts, weekly, monthly, '2026-12-21T00:00:00.000Z');
+  assert.equal(index.members.length, 1);
+  const member = index.members[0];
+
+  assert.equal(member.idMasked, '107***242');
+  assert.equal(member.summary.statusLabel, '曾任副组长');
+  assert.equal(member.summary.deputyTermCount, 1);
+  assert.equal(member.summary.rewardCount, 1);
+  assert.equal(member.summary.firstRecordDate, '2026-05-10');
+  assert.equal(member.summary.lastRecordDate, '2026-12-10');
+
+  assert.deepEqual(
+    member.timeline.map((event) => event.type),
+    ['deputy-end', 'reward', 'deputy-start'],
+  );
+  // 12-10 所在周与所在月
+  assert.equal(member.timeline[0].familyWeekly.weekLabel, '第49周');
+  assert.equal(member.timeline[0].familyWeekly.rank, 41);
+  assert.equal(member.timeline[0].familyMonthly, null);
+  // 05-10 所在周与所在月
+  assert.equal(member.timeline[2].familyWeekly.rank, 45);
+  assert.equal(member.timeline[2].familyMonthly.rank, 43);
+});
+
+test('同一天的事件：任职排在活跃奖励之前', () => {
+  const facts = [
+    { id: '20367857', kind: 'deputy', name: 'TDZ阿蒙', status: '在任', isCurrent: true, startDate: '2026-12-14', endDate: null, tenureDays: null, sourceRow: 14 },
+    { id: '20367857', kind: 'reward', name: 'TDZ阿蒙', year: 2026, week: 50, weekLabel: '50周', reward: '快乐水*1', sourceRow: 41 },
+  ];
+
+  const member = buildMemberIndex(facts, weekly, monthly).members[0];
+  assert.deepEqual(
+    member.timeline.map((event) => event.type),
+    ['deputy-start', 'reward'],
+  );
+  assert.equal(member.timeline[0].detail, '在任');
+  assert.equal(member.timeline[1].sortDate, '2026-12-14');
+  assert.equal(member.timeline[1].familyWeekly.rank, 38);
+});
+
+test('无周次匹配的奖励排在最后且 sortDate 为 null', () => {
+  const facts = [
+    { id: '238429001', kind: 'reward', name: '浪王者', year: 2025, week: 3, weekLabel: '3周', reward: '快乐水*1', sourceRow: 44 },
+    { id: '238429001', kind: 'reward', name: '浪王者', year: 2026, week: 49, weekLabel: '49周', reward: '快乐水*1', sourceRow: 45 },
+  ];
+
+  const member = buildMemberIndex(facts, weekly, monthly).members[0];
+  assert.equal(member.timeline[0].sortDate, '2026-12-07');
+  assert.equal(member.timeline[1].sortDate, null);
+  assert.equal(member.timeline[1].familyWeekly, null);
+});
+
+test('同 ID 多昵称：主名取最近记录，其余进 aliases', () => {
+  const facts = [
+    { id: '162000823', kind: 'deputy', name: '旧名', status: '已卸任', isCurrent: false, startDate: '2026-01-05', endDate: '2026-02-05', tenureDays: 31, sourceRow: 20 },
+    { id: '162000823', kind: 'reward', name: '新名', year: 2026, week: 49, weekLabel: '49周', reward: '快乐水*1', sourceRow: 42 },
+  ];
+
+  const member = buildMemberIndex(facts, weekly, monthly).members[0];
+  assert.equal(member.name, '新名');
+  assert.deepEqual(member.aliases, ['旧名']);
+});
+
+test('仅有奖励或仅有任职的成员都能生成档案', () => {
+  const index = buildMemberIndex(
+    [
+      { id: '238429001', kind: 'reward', name: '浪王者', year: 2026, week: 49, weekLabel: '49周', reward: '快乐水*1', sourceRow: 44 },
+      { id: '197000725', kind: 'deputy', name: '墨鸢', status: '在任', isCurrent: true, startDate: '2026-04-18', endDate: null, tenureDays: null, sourceRow: 15 },
+    ],
+    weekly,
+    monthly,
+  );
+
+  const rewardOnly = index.members.find((item) => item.name === '浪王者');
+  const deputyOnly = index.members.find((item) => item.name === '墨鸢');
+  assert.equal(rewardOnly.summary.statusLabel, '活跃成员');
+  assert.equal(rewardOnly.summary.deputyTermCount, 0);
+  assert.equal(deputyOnly.summary.statusLabel, '在任副组长');
+  assert.equal(deputyOnly.summary.rewardCount, 0);
+});
+
+test('成员索引不含完整 ID 或明文字段', () => {
+  const facts = [
+    { id: '20367857', kind: 'reward', name: 'TDZ阿蒙', year: 2026, week: 50, weekLabel: '50周', reward: '快乐水*1', sourceRow: 41 },
+  ];
+  const json = JSON.stringify(buildMemberIndex(facts, weekly, monthly));
+
+  assert.ok(!json.includes('20367857'), '输出中出现了完整 ID');
+  assert.ok(!/"(id|rawId|fullId)"/.test(json), '输出中存在明文字段');
+  assert.ok(json.includes('"idKey"'));
+});

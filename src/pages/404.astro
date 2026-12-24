@@ -6,9 +6,7 @@ import { withBase } from '../lib/url';
 <BaseLayout title="页面未找到" description="请求的页面不存在，可返回首页或查看排名档案。" noindex>
   <header class="page-head">
     <div class="page">
-      <p class="kicker">Error / 404</p>
       <h1 class="page-title">这一页没有档案</h1>
-      <p class="page-lede">链接可能已失效，或该期记录尚未归档。可以从下面的入口继续查看。</p>
     </div>
   </header>
 
@@ -16,9 +14,7 @@ import { withBase } from '../lib/url';
     <div class="nf">
       <p class="nf-num" aria-hidden="true">404</p>
       <div class="nf-body">
-        <p class="nf-text">
-          档案按周、按月归档，每一条记录都有明确的期次。若你确信链接无误，可能是该期记录尚未归档。
-        </p>
+        <p class="nf-text">页面不存在或尚未归档。</p>
         <div class="row-12">
           <a class="btn btn-primary" href={withBase('/')}>返回首页</a>
           <a class="btn btn-ghost" href={withBase('/rankings')}>排名档案</a>

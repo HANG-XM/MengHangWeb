@@ -66,11 +66,7 @@ const bars =
 >
   <header class="page-head">
     <div class="page">
-      <p class="kicker">Deputies</p>
       <h1 class="page-title">副组长</h1>
-      <p class="page-lede">
-        现任副组长与历任任期时间轴。在任成员只显示开始日期与「至今」，卸任成员按任期天数计算；成员 ID 已脱敏。
-      </p>
       <p class="page-meta">
         <span>在任 {num(currentLeaders.length)} 人</span>
         <span>共 {num(records.length)} 条任职记录</span>
@@ -84,7 +80,7 @@ const bars =
       <div class="sec-head">
         <span class="sec-index">01</span>
         <h2 class="sec-title" id="current-title">在任</h2>
-        <span class="sec-note">状态与日期取自源表</span>
+        <span class="sec-note">{num(currentLeaders.length)} 人</span>
       </div>
 
       {
@@ -112,7 +108,6 @@ const bars =
       <div class="sec-head">
         <span class="sec-index">02</span>
         <h2 class="sec-title" id="history-title">任期时间轴</h2>
-        <span class="sec-note">按开始日期倒序 · 条长即任期</span>
       </div>
 
       {
@@ -183,10 +178,6 @@ const bars =
                 </ol>
               </div>
             </div>
-
-            <p class="gantt-note">
-              时间轴以最早任职月份为起点、最新记录月份为终点；金色条为在任成员，条长对应任期跨度。
-            </p>
           </>
         )
       }
@@ -412,14 +403,6 @@ const bars =
   .g-range {
     font-size: 0.66rem;
     color: var(--text-faint);
-  }
-
-  .gantt-note {
-    margin-top: 16px;
-    font-size: 0.68rem;
-    line-height: 1.8;
-    color: var(--text-faint);
-    max-width: 72ch;
   }
 
   @media (max-width: 720px) {

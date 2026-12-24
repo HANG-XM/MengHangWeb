@@ -1,6 +1,6 @@
 /* ========================================================================
    梦杭家族 · 夜航档案终端
-   版面：左侧导航栏 + 右侧数据版面；发丝网格、缺角面板、衬线大号数字。
+   版面：左侧导航栏 + 右侧数据版面；发丝网格、数据马赛克、衬线大号数字、横向任期时间轴。
    ===================================================================== */
 
 :root {
@@ -289,15 +289,6 @@ svg {
   color: var(--text);
 }
 
-.rail-kicker {
-  padding-left: 13px;
-  font-family: var(--font-mono);
-  font-size: 0.5rem;
-  letter-spacing: 0.26em;
-  text-transform: uppercase;
-  color: var(--text-faint);
-}
-
 .rail-nav ul {
   display: flex;
   flex-direction: column;
@@ -375,15 +366,6 @@ svg {
   border-top: 1px solid var(--border);
 }
 
-.rail-note {
-  margin-left: auto;
-  font-family: var(--font-sans);
-  font-size: 0.66rem;
-  line-height: 1.5;
-  color: var(--text-faint);
-  text-align: right;
-}
-
 .icon-btn {
   display: inline-grid;
   place-items: center;
@@ -456,9 +438,7 @@ svg {
     border-bottom: 0;
   }
 
-  .rail-kicker,
-  .rail-meta,
-  .rail-note {
+  .rail-meta {
     display: none;
   }
 
@@ -524,13 +504,6 @@ svg {
 .footer-inner p {
   max-width: 62ch;
   line-height: 1.7;
-}
-
-.footer-stamp {
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
-  letter-spacing: 0.06em;
-  white-space: nowrap;
 }
 
 /* -------------------------------- 按钮 ------------------------------- */
@@ -913,12 +886,6 @@ svg {
   margin-block: 12px 12px;
 }
 
-.page-lede {
-  max-width: 58ch;
-  color: var(--text-dim);
-  font-size: 0.9rem;
-}
-
 .page-meta {
   display: flex;
   flex-wrap: wrap;
@@ -928,23 +895,6 @@ svg {
   font-size: 0.7rem;
   letter-spacing: 0.04em;
   color: var(--text-faint);
-}
-
-.kicker {
-  display: inline-flex;
-  align-items: center;
-  gap: 12px;
-  font-family: var(--font-sans);
-  font-size: 0.68rem;
-  letter-spacing: 0.2em;
-  color: var(--gold-text);
-}
-
-.kicker::before {
-  content: "";
-  width: 30px;
-  height: 1px;
-  background: currentColor;
 }
 
 /* ------------------------------ 通用小件 ----------------------------- */
