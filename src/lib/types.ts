@@ -108,8 +108,22 @@ export interface ClanMeta {
     leadersHistory: number;
     cardKinds: number;
     cardLevels: number;
+    wheelItems: number;
   };
   warnings: DataWarning[];
+}
+
+export interface WheelItem {
+  name: string;
+  probabilityPercent: number;
+}
+
+export interface WheelData {
+  sheet: string;
+  items: WheelItem[];
+  totalProbabilityPercent: number;
+  expectedLuckyCoinsPerDraw: number;
+  luckyCoinHitPercent: number;
 }
 
 export interface ClanData {
@@ -122,4 +136,5 @@ export interface ClanData {
     history: LeaderRecord[];
   };
   cards: CardKind[];
+  wheel: WheelData;
 }

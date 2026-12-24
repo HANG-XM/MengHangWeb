@@ -1,6 +1,6 @@
 # 梦杭家族 · 官网
 
-「夜航档案」风格的静态官网：周排名、月排名、活跃奖励、副组长任职与道具卡升级。
+「夜航档案」风格的静态官网：周排名、月排名、活跃奖励、副组长任职、道具卡升级与大转盘概率。
 版面以结构而非皮肤区分：桌面端左侧固定导航栏 + 右侧数据版面，首页是 1px 网格拼成的数据马赛克（不是卡片流），副组长任期用横向时间轴表达，三种道具卡并列展开。整体只保留发丝分隔线、衬线大号数字与斜线填充趋势图，不使用圆角卡片与渐变光晕。
 站点为纯静态输出（`dist/`），通过 GitHub Actions 自动发布到 GitHub Pages，无服务端、无数据库、无密钥；站内文案不展示数据文件名。
 
@@ -46,6 +46,7 @@ npm run dev
 - 卸任副组长缺少结束时间会告警并把任期标记为待核对，在任副组长若填了结束时间也会告警，均不虚构日期；
 - 同一周号重复、日期分隔符混用、跨度过长、反向日期、年份区块不连续、公式无缓存结果、卡牌总计不一致等异常会在构建日志中告警，并计入该行 `needsReview`，但**不阻断构建**；
 - 结构性错误（文件损坏、缺工作表、缺必需表头）会直接使构建失败并输出中文错误。
+- 大转盘概率取自 `大转盘概率` 表（表头：转盘物品 / 概率 / 单位），按源表行顺序作为扇区顺序；概率合计不为 100% 时只告警，页面展示源概率，模拟按总概率归一化。
 
 ## 脚本
 
@@ -89,6 +90,8 @@ tests/member-index.test.mjs  成员索引单测（idKey 向量、WebCrypto 等�
 tests/generated-data.test.mjs 生成产物校验（无完整 ID、无明文字段、时间线有序）
 tests/contrast.test.mjs      主题对比度校验（WCAG AA）
 tests/inline-json.test.mjs   内联 JSON 转义校验
+tests/wheel.test.mjs         大转盘纯逻辑（卡池、权重、钱包、计算器）
+tests/wheel-data.test.mjs    大转盘概率解析与生成数据校验
 .github/workflows/static.yml GitHub Pages 构建与发布
 src/data/site.config.ts      站点配置（站名、描述、siteUrl）
 src/data/clan.generated.json 构建产物，需提交给 CI 使用
@@ -98,6 +101,8 @@ src/components/              左栏导航、页脚、主题切换、趋势图
 src/layouts/BaseLayout.astro 语义化骨架、主题首绘脚本、SEO
 src/pages/                   首页 / rankings / rewards / leaders / cards / search / 404
 src/pages/search.astro       成员检索页（表单 + WebCrypto 校验 + 档案时间线）
+src/pages/wheel.astro        大转盘页（SVG 转盘、点券钱包、幸运币计算器、概率表）
+src/lib/wheel.mjs            大转盘纯逻辑（卡池、权重抽取、钱包、计算器）
 src/styles/global.css        设计 token（深色 + 浅色）与通用样式
 public/                      favicon 与 robots.txt（robots 随产物发布到子路径）
 ```

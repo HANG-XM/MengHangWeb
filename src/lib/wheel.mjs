@@ -1,0 +1,141 @@
+/**
+ * 大转盘的纯计算逻辑：卡池、权重抽取、虚拟点券钱包、幸运币计算。
+ * 用 .mjs + .d.ts 形式，页面（TypeScript）与 node:test 共用同一份实现。
+ */
+
+export const POOL_MIN = 200000;
+export const POOL_MAX = 400000;
+
+export const WHEEL_CONFIG = {
+  initialPoints: 3000,
+  claimAmount: 20000,
+  claimCooldownMs: 60000,
+  maxPoints: 1000000,
+  singleCost: 300,
+  tenCost: 3000,
+};
+
+const round2 = (value) => Math.round(value * 100) / 100;
+
+/** 模拟卡池：同一时间戳 + phase 恒定，结果始终落在 [POOL_MIN, POOL_MAX] */
+export function poolValueAt(timestampMs, phase = 0) {
+  const t = timestampMs / 1000;
+  const wave =
+    0.55 * Math.sin(t / 900 + phase) +
+    0.25 * Math.sin(t / 300 + phase * 1.7 + 1.2) +
+    0.2 * Math.sin(t / 4200 + phase * 0.3 + 2.4);
+  const normalized = Math.max(-1, Math.min(1, wave));
+  return Math.round(POOL_MIN + (POOL_MAX - POOL_MIN) * (0.5 + 0.5 * normalized));
+}
+
+/** 奖品名开头的百分比，如「20%奖池点券」→ 20；不是百分比奖品返回 null */
+export function poolPercentOf(name) {
+  const matched = String(name ?? '')
+    .trim()
+    .match(/^(\d+(?:\.\d+)?)%/);
+  return matched ? Number(matched[1]) : null;
+}
+
+/** 百分比奖池奖品对应的点券金额；非百分比奖品返回 null */
+export function prizePoints(name, poolValue) {
+  const percent = poolPercentOf(name);
+  if (percent === null) return null;
+  return Math.round((poolValue * percent) / 100);
+}
+
+/** 归一化权重（合计 1）；概率合计为 0 时全部等权 */
+export function normalizeWeights(items) {
+  const total = items.reduce((sum, item) => sum + Math.max(0, item.probabilityPercent), 0);
+  if (total <= 0) return items.map(() => 1 / Math.max(items.length, 1));
+  return items.map((item) => Math.max(0, item.probabilityPercent) / total);
+}
+
+/** 按累计概率区间选中下标；randomValue 取 [0, 1) */
+export function weightedPick(items, randomValue) {
+  const weights = normalizeWeights(items);
+  const target = Math.min(Math.max(randomValue, 0), 0.999999999);
+  let acc = 0;
+  for (let index = 0; index < weights.length; index += 1) {
+    acc += weights[index];
+    if (target < acc) return index;
+  }
+  return weights.length - 1;
+}
+
+/** 随机源：优先 crypto，不可用时回退 Math.random */
+export function secureRandom() {
+  const cryptoObj = globalThis.crypto;
+  if (cryptoObj && typeof cryptoObj.getRandomValues === 'function') {
+    const buffer = new Uint32Array(1);
+    cryptoObj.getRandomValues(buffer);
+    return buffer[0] / 4294967296;
+  }
+  return Math.random();
+}
+
+/* ------------------------------- 虚拟点券钱包 ------------------------------ */
+
+export function createWallet() {
+  return { balance: WHEEL_CONFIG.initialPoints, lastClaimAt: 0, spent: 0 };
+}
+
+/** 剩余冷却毫秒；0 表示可以领取 */
+export function claimCooldownRemaining(wallet, now) {
+  const elapsed = now - (wallet.lastClaimAt || 0);
+  return Math.max(0, WHEEL_CONFIG.claimCooldownMs - elapsed);
+}
+
+export function claimPoints(wallet, now) {
+  if (wallet.balance >= WHEEL_CONFIG.maxPoints) {
+    return { wallet, ok: false, reason: 'cap' };
+  }
+  if (claimCooldownRemaining(wallet, now) > 0) {
+    return { wallet, ok: false, reason: 'cooldown' };
+  }
+  return {
+    wallet: {
+      ...wallet,
+      balance: Math.min(WHEEL_CONFIG.maxPoints, wallet.balance + WHEEL_CONFIG.claimAmount),
+      lastClaimAt: now,
+    },
+    ok: true,
+    reason: null,
+  };
+}
+
+export function spendPoints(wallet, cost) {
+  if (wallet.balance < cost) return { wallet, ok: false };
+  return { wallet: { ...wallet, balance: wallet.balance - cost, spent: wallet.spent + cost }, ok: true };
+}
+
+/* -------------------------------- 幸运币计算 ------------------------------- */
+
+/** A. 按抽数计算 */
+export function calcByDraws(draws, expectedPerDraw, hitPercent) {
+  const p = Math.min(1, Math.max(0, hitPercent / 100));
+  const missRatio = p >= 1 ? 0 : Math.exp(draws * Math.log1p(-p));
+  return {
+    cost: draws * WHEEL_CONFIG.singleCost,
+    expectedCoins: round2(draws * expectedPerDraw),
+    atLeastOncePct: round2((1 - missRatio) * 100),
+  };
+}
+
+/** B. 按目标幸运币反推 */
+export function calcByTarget(target, expectedPerDraw) {
+  const draws = expectedPerDraw > 0 ? target / expectedPerDraw : 0;
+  return {
+    draws: round2(draws),
+    cost: Math.round(draws * WHEEL_CONFIG.singleCost),
+  };
+}
+
+/** C. 按预算计算 */
+export function calcByBudget(budget, expectedPerDraw) {
+  const draws = Math.floor(Math.max(0, budget) / WHEEL_CONFIG.singleCost);
+  return {
+    draws,
+    remainder: Math.max(0, budget) % WHEEL_CONFIG.singleCost,
+    expectedCoins: round2(draws * expectedPerDraw),
+  };
+}

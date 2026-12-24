@@ -1219,6 +1219,98 @@ export function buildMemberIndex(facts, weekly, monthly, generatedAt = new Date(
   return { kdf: MEMBER_KDF, generatedAt, members };
 }
 
+/* --------------------------------- 大转盘概率 -------------------------------- */
+
+/** 从奖品名解析幸运币数量：兼容 × / x / X / * 与空格 */
+export function parseLuckyCoins(name) {
+  const matched = String(name ?? '').match(/幸运币\s*[×xX*]\s*(\d+(?:\.\d+)?)/);
+  return matched ? Number(matched[1]) : null;
+}
+
+/** 从奖品名解析开头的百分比：如「20%奖池点券」→ 20 */
+export function parsePoolPercent(name) {
+  const matched = String(name ?? '').trim().match(/^(\d+(?:\.\d+)?)%/);
+  return matched ? Number(matched[1]) : null;
+}
+
+/**
+ * 纯函数：由概率表计算期望幸运币与命中率。
+ * 概率合计不为 100 时按源概率计期望（与模拟的归一化口径一致，仅缩放到 100%）。
+ */
+export function summarizeWheel(items) {
+  const totalProbabilityPercent = items.reduce((sum, item) => sum + item.probabilityPercent, 0);
+  const scale = totalProbabilityPercent > 0 ? 100 / totalProbabilityPercent : 0;
+
+  let expectedLuckyCoinsPerDraw = 0;
+  let luckyCoinHitPercent = 0;
+
+  for (const item of items) {
+    const probability = item.probabilityPercent * scale;
+    const coins = parseLuckyCoins(item.name);
+    if (coins !== null) {
+      expectedLuckyCoinsPerDraw += coins * (probability / 100);
+      luckyCoinHitPercent += probability;
+    }
+  }
+
+  return {
+    totalProbabilityPercent: Math.round(totalProbabilityPercent * 1e6) / 1e6,
+    expectedLuckyCoinsPerDraw: Math.round(expectedLuckyCoinsPerDraw * 1e6) / 1e6,
+    luckyCoinHitPercent: Math.round(luckyCoinHitPercent * 1e6) / 1e6,
+  };
+}
+
+function buildWheel(sheet) {
+  const header = findHeaderRow(sheet, ['转盘物品', '概率', '单位'], '大转盘概率');
+
+  const cols = {
+    name: columnOf(header, '转盘物品'),
+    probability: columnOf(header, '概率'),
+    unit: columnOf(header, '单位'),
+  };
+
+  const items = [];
+
+  for (let r = header.rowNumber + 1; r <= sheet.rowCount; r += 1) {
+    const row = sheet.getRow(r);
+    if (isBlankRow(row, Object.values(cols))) continue;
+    const ctx = { sheet: sheet.name, row: r };
+
+    const name = textOf(row.getCell(cols.name));
+    if (!name) continue;
+
+    const rawProbability = readCell(row.getCell(cols.probability));
+    const probability = typeof rawProbability.value === 'number' ? rawProbability.value : Number(textOf(rawProbability.value));
+    if (!Number.isFinite(probability) || probability < 0) {
+      warn('WHEEL_PROBABILITY_INVALID', `概率不是非负数字：「${textOf(rawProbability.value)}」，已跳过该行`, ctx);
+      continue;
+    }
+
+    const unit = textOf(row.getCell(cols.unit)) || '%';
+    if (unit !== '%') {
+      fail(`工作表「${sheet.name}」第 ${r} 行的单位为「${unit}」，只支持 %`);
+    }
+
+    items.push({ name, probabilityPercent: probability });
+  }
+
+  if (items.length === 0) {
+    fail(`工作表「${sheet.name}」没有任何有效奖品`);
+  }
+
+  const summary = summarizeWheel(items);
+
+  if (Math.abs(summary.totalProbabilityPercent - 100) > 0.01) {
+    warn(
+      'WHEEL_TOTAL_NOT_100',
+      `奖品概率合计为 ${summary.totalProbabilityPercent}%，不是 100%；页面展示源概率，模拟时按总概率归一化`,
+      { sheet: sheet.name },
+    );
+  }
+
+  return { sheet: sheet.name, items, ...summary };
+}
+
 /* ------------------------------------ 主流程 ---------------------------------- */
 
 async function main() {
@@ -1241,6 +1333,7 @@ async function main() {
   const rewardGroups = buildRewards(requireSheet(workbook, '活跃奖励'));
   const leaders = buildLeaders(requireSheet(workbook, '副组长'));
   const cards = buildCards(requireSheet(workbook, '道具卡升级'));
+  const wheel = buildWheel(requireSheet(workbook, '大转盘概率'));
 
   if (weekly.length === 0) warn('WEEKLY_EMPTY', '周排名没有任何数据行');
   if (monthly.length === 0) warn('MONTHLY_EMPTY', '月排名没有任何数据行');
@@ -1260,6 +1353,7 @@ async function main() {
         leadersHistory: leaders.history.length,
         cardKinds: cards.length,
         cardLevels: cards.reduce((sum, kind) => sum + kind.levels.length, 0),
+        wheelItems: wheel.items.length,
       },
       warnings,
     },
@@ -1268,6 +1362,7 @@ async function main() {
     rewardGroups,
     leaders,
     cards,
+    wheel,
   };
 
   const json = `${JSON.stringify(output, null, 2)}\n`;
@@ -1318,6 +1413,9 @@ async function main() {
   console.log(`  道具卡 ${cards.length} 个卡种 / 共 ${output.meta.counts.cardLevels} 级`);
   console.log(
     `  成员索引 ${memberIndex.members.length} 人 → ${path.relative(ROOT, MEMBER_OUT_FILE)}`,
+  );
+  console.log(
+    `  大转盘 ${wheel.items.length} 个奖品 / 概率合计 ${wheel.totalProbabilityPercent}% / 每抽期望幸运币 ${wheel.expectedLuckyCoinsPerDraw}`,
   );
 
   if (warnings.length > 0) {

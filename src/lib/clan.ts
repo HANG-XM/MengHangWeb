@@ -155,3 +155,4 @@ export function groupTitle(group: RewardGroup): string {
 }
 
 export const meta = clan.meta;
+export const wheel = clan.wheel;

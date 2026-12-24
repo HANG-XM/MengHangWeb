@@ -1,7 +1,7 @@
 {
   "meta": {
     "sourceFile": "Clan.xlsx",
-    "generatedAt": "2026-12-24T12:20:38.093Z",
+    "generatedAt": "2026-12-24T13:16:25.458Z",
     "counts": {
       "weekly": 93,
       "monthly": 17,
@@ -10,7 +10,8 @@
       "leadersCurrent": 2,
       "leadersHistory": 6,
       "cardKinds": 3,
-      "cardLevels": 39
+      "cardLevels": 39,
+      "wheelItems": 10
     },
     "warnings": [
       {
@@ -2479,5 +2480,53 @@
       "countedLevelRange": "2–13",
       "note": "总计为 2–13 级数值合计，1 级「新卡直购」未计入"
     }
-  ]
+  ],
+  "wheel": {
+    "sheet": "大转盘概率",
+    "items": [
+      {
+        "name": "100%奖池点券",
+        "probabilityPercent": 0.0005
+      },
+      {
+        "name": "20%奖池点券",
+        "probabilityPercent": 0.01
+      },
+      {
+        "name": "10%奖池点券",
+        "probabilityPercent": 0.1
+      },
+      {
+        "name": "幸运币×150",
+        "probabilityPercent": 5.5
+      },
+      {
+        "name": "稀有涂鸦(3天)",
+        "probabilityPercent": 7
+      },
+      {
+        "name": "道具卡皮肤(3天)",
+        "probabilityPercent": 6
+      },
+      {
+        "name": "传说幸运卡×1",
+        "probabilityPercent": 8
+      },
+      {
+        "name": "白金币×1000",
+        "probabilityPercent": 20
+      },
+      {
+        "name": "幸运币×20",
+        "probabilityPercent": 22
+      },
+      {
+        "name": "随机道具卡×20",
+        "probabilityPercent": 31.3895
+      }
+    ],
+    "totalProbabilityPercent": 100,
+    "expectedLuckyCoinsPerDraw": 12.65,
+    "luckyCoinHitPercent": 27.5
+  }
 }

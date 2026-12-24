@@ -1,0 +1,867 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { wheel } from '../lib/clan';
+import { toInlineJson } from '../lib/inline-json.mjs';
+
+const SIZE = 360;
+const CENTER = SIZE / 2;
+const RADIUS = 168;
+const sectorAngle = 360 / wheel.items.length;
+
+const point = (angleDeg: number, radius: number) => {
+  const rad = ((angleDeg - 90) * Math.PI) / 180;
+  return [CENTER + radius * Math.cos(rad), CENTER + radius * Math.sin(rad)];
+};
+
+/** 按中文长度切成最多两行，避免扇区文字溢出 */
+const splitLabel = (name: string): string[] => {
+  const chars = [...name];
+  if (chars.length <= 6) return [name];
+  const cut = Math.ceil(chars.length / 2);
+  return [chars.slice(0, cut).join(''), chars.slice(cut).join('')];
+};
+
+const sectors = wheel.items.map((item, index) => {
+  const start = index * sectorAngle;
+  const end = start + sectorAngle;
+  const [x1, y1] = point(start, RADIUS);
+  const [x2, y2] = point(end, RADIUS);
+  const largeArc = sectorAngle > 180 ? 1 : 0;
+  const labelAngle = start + sectorAngle / 2;
+  // 下半圈扇区把文字翻转 180°，避免出现倒立文字
+  const flipped = labelAngle > 90 && labelAngle < 270;
+  return {
+    index,
+    name: item.name,
+    probability: item.probabilityPercent,
+    path: `M ${CENTER} ${CENTER} L ${x1.toFixed(2)} ${y1.toFixed(2)} A ${RADIUS} ${RADIUS} 0 ${largeArc} 1 ${x2.toFixed(2)} ${y2.toFixed(2)} Z`,
+    labelAngle,
+    labelRotate: flipped ? labelAngle + 180 : labelAngle,
+    labelY: flipped ? CENTER + RADIUS * 0.62 : CENTER - RADIUS * 0.62,
+    lines: splitLabel(item.name),
+    labelSize: item.name.length > 9 ? 10.5 : 11.5,
+    tone: index % 5,
+  };
+});
+
+/** 概率按源表数值展示，保留有效小数 */
+const formatPercent = (value: number) => `${Math.round(value * 1e6) / 1e6}%`;
+
+const wheelJson = toInlineJson({ ...wheel, sectorAngle });
+const expectedText = wheel.expectedLuckyCoinsPerDraw.toFixed(2);
+const hitText = wheel.luckyCoinHitPercent.toFixed(2);
+---
+
+<BaseLayout
+  title="大转盘"
+  description={`梦杭家族大转盘概率与幸运币模拟：共 ${wheel.items.length} 个奖品，每抽期望幸运币 ${expectedText}。`}
+>
+  <header class="page-head">
+    <div class="page wheel-head">
+      <h1 class="page-title">大转盘</h1>
+      <div class="wallet" data-wallet>
+        <p class="wallet-label">点券余额</p>
+        <p class="wallet-value mono" data-balance>3,000</p>
+        <button class="btn btn-ghost btn-sm" type="button" data-claim>领取点券 +20,000</button>
+      </div>
+    </div>
+  </header>
+
+  <section class="sec wheel-main">
+    <div class="page wheel-grid">
+      <div class="wheel-stage">
+        <span class="wheel-pointer" aria-hidden="true"></span>
+        <svg class="wheel-svg" viewBox={`0 0 ${SIZE} ${SIZE}`} role="img" aria-label={`大转盘：${wheel.items.length} 个奖品，扇区等分展示，实际结果按概率权重抽取`}>
+          <circle cx={CENTER} cy={CENTER} r={RADIUS + 6} class="wheel-ring"></circle>
+          <g id="wheel-rotor">
+            {
+              sectors.map((sector) => (
+                <g class={`sector tone-${sector.tone}`}>
+                  <path d={sector.path}></path>
+                  <g transform={`rotate(${sector.labelRotate} ${CENTER} ${CENTER})`}>
+                    <text
+                      x={CENTER}
+                      y={sector.labelY}
+                      text-anchor="middle"
+                      class="sector-label"
+                      style={`font-size:${sector.labelSize}px`}
+                    >
+                      {sector.lines.map((line, i) => (
+                        <tspan x={CENTER} dy={i === 0 ? 0 : 12}>
+                          {line}
+                        </tspan>
+                      ))}
+                    </text>
+                  </g>
+                </g>
+              ))
+            }
+          </g>
+          <circle cx={CENTER} cy={CENTER} r={RADIUS + 6} class="wheel-outline"></circle>
+        </svg>
+
+        <div class="wheel-hub">
+          <button class="btn btn-primary hub-btn" type="button" data-draw="1">
+            <span>抽奖 1 次</span>
+            <span class="hub-cost mono">300 点券</span>
+          </button>
+          <button class="btn btn-ghost hub-btn" type="button" data-draw="10">
+            <span>抽奖 10 次</span>
+            <span class="hub-cost mono">3000 点券</span>
+          </button>
+        </div>
+      </div>
+
+      <aside class="wheel-side">
+        <div class="pool-block">
+          <p class="side-label">点券卡池</p>
+          <p class="pool-value mono" data-pool>200,000</p>
+          <p class="side-note">前端模拟</p>
+        </div>
+
+        <div class="result-block">
+          <p class="side-label">本次结果</p>
+          <div class="result-list" data-results aria-live="polite">
+            <p class="side-note">尚未抽奖</p>
+          </div>
+        </div>
+
+        <div class="record-block">
+          <p class="side-label">本次模拟记录</p>
+          <ol class="record-list" data-records>
+            <li class="side-note">暂无记录</li>
+          </ol>
+        </div>
+
+        <p class="side-note">本次模拟已花费 <span class="mono" data-spent>0</span> 点券</p>
+      </aside>
+    </div>
+  </section>
+
+  <section class="sec" aria-labelledby="calc-title">
+    <div class="page">
+      <div class="sec-head">
+        <span class="sec-index">02</span>
+        <h2 class="sec-title" id="calc-title">幸运币计算工具</h2>
+        <span class="sec-note">每抽 300 点券 · 基于期望值</span>
+      </div>
+
+      <div class="calc">
+        <div class="calc-tabs" role="tablist" aria-label="幸运币计算模式">
+          <button class="calc-tab" type="button" role="tab" id="tab-draws" aria-controls="panel-draws" aria-selected="true" data-mode="draws">按抽数</button>
+          <button class="calc-tab" type="button" role="tab" id="tab-target" aria-controls="panel-target" aria-selected="false" tabindex="-1" data-mode="target">按目标幸运币</button>
+          <button class="calc-tab" type="button" role="tab" id="tab-budget" aria-controls="panel-budget" aria-selected="false" tabindex="-1" data-mode="budget">按预算</button>
+        </div>
+
+        <div class="calc-panel" id="panel-draws" role="tabpanel" aria-labelledby="tab-draws">
+          <label class="calc-label" for="calc-draws">抽数</label>
+          <input class="calc-input mono" id="calc-draws" type="number" min="1" step="1" value="10" inputmode="numeric" />
+          <dl class="calc-out" data-out="draws" aria-live="polite"></dl>
+        </div>
+
+        <div class="calc-panel" id="panel-target" role="tabpanel" aria-labelledby="tab-target" hidden>
+          <label class="calc-label" for="calc-target">目标幸运币</label>
+          <input class="calc-input mono" id="calc-target" type="number" min="1" step="1" value="1265" inputmode="numeric" />
+          <dl class="calc-out" data-out="target" aria-live="polite"></dl>
+          <p class="side-note">基于期望值，非保底</p>
+        </div>
+
+        <div class="calc-panel" id="panel-budget" role="tabpanel" aria-labelledby="tab-budget" hidden>
+          <label class="calc-label" for="calc-budget">预算点券</label>
+          <input class="calc-input mono" id="calc-budget" type="number" min="0" step="1" value="30000" inputmode="numeric" />
+          <dl class="calc-out" data-out="budget" aria-live="polite"></dl>
+        </div>
+
+        <p class="side-note">每次 300 点券，不含每日免费与 150 点券优惠。</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" aria-labelledby="odds-title">
+    <div class="page">
+      <div class="sec-head">
+        <span class="sec-index">03</span>
+        <h2 class="sec-title" id="odds-title">大转盘概率</h2>
+        <span class="sec-note">共 {wheel.items.length} 项</span>
+      </div>
+
+      <table class="sheet-table odds-table">
+        <caption>大转盘概率：扇区等分仅作展示，实际结果按概率权重抽取</caption>
+        <thead>
+          <tr>
+            <th scope="col">奖品</th>
+            <th scope="col" class="col-prob">概率</th>
+          </tr>
+        </thead>
+        <tbody>
+          {
+            wheel.items.map((item) => (
+              <tr>
+                <td>{item.name}</td>
+                <td class="mono col-prob">{formatPercent(item.probabilityPercent)}</td>
+              </tr>
+            ))
+          }
+        </tbody>
+        <tfoot>
+          <tr>
+            <th scope="row">合计</th>
+            <td class="mono col-prob">{formatPercent(wheel.totalProbabilityPercent)}</td>
+          </tr>
+        </tfoot>
+      </table>
+
+      <p class="odds-summary">
+        每抽期望幸运币 <span class="mono">{expectedText}</span>
+        · 幸运币综合命中率 <span class="mono">{hitText}%</span>
+        · 模拟结果仅供娱乐，实际以游戏内为准
+      </p>
+    </div>
+  </section>
+
+  <script type="application/json" id="wheel-data" set:html={wheelJson}></script>
+
+  <script>
+    import {
+      WHEEL_CONFIG,
+      calcByBudget,
+      calcByDraws,
+      calcByTarget,
+      claimCooldownRemaining,
+      claimPoints,
+      createWallet,
+      poolValueAt,
+      prizePoints,
+      secureRandom,
+      spendPoints,
+      weightedPick,
+    } from '../lib/wheel.mjs';
+
+    type WheelPayload = {
+      items: { name: string; probabilityPercent: number }[];
+      expectedLuckyCoinsPerDraw: number;
+      luckyCoinHitPercent: number;
+      sectorAngle: number;
+    };
+
+    const dataNode = document.getElementById('wheel-data');
+    const payload: WheelPayload = JSON.parse(dataNode?.textContent ?? '{"items":[],"expectedLuckyCoinsPerDraw":0,"luckyCoinHitPercent":0,"sectorAngle":36}');
+    const items = payload.items;
+
+    const STORE_KEY = 'mh-wheel-wallet';
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    const formatNumber = (value: number) => new Intl.NumberFormat('zh-CN').format(value);
+    const formatPoints = (value: number) => formatNumber(Math.max(0, Math.round(value)));
+
+    function loadWallet() {
+      try {
+        const raw = sessionStorage.getItem(STORE_KEY);
+        if (!raw) return createWallet();
+        const parsed = JSON.parse(raw) as { balance?: number; lastClaimAt?: number; spent?: number };
+        if (typeof parsed.balance !== 'number') return createWallet();
+        return {
+          balance: parsed.balance,
+          lastClaimAt: typeof parsed.lastClaimAt === 'number' ? parsed.lastClaimAt : 0,
+          spent: typeof parsed.spent === 'number' ? parsed.spent : 0,
+        };
+      } catch {
+        return createWallet();
+      }
+    }
+
+    let wallet = loadWallet();
+    let phase = Math.random() * Math.PI * 2;
+    let spinning = false;
+    let rotation = 0;
+    const records: { time: string; name: string; points: number | null }[] = [];
+
+    const balanceNode = document.querySelector('[data-balance]');
+    const claimButton = document.querySelector<HTMLButtonElement>('[data-claim]');
+    const poolNode = document.querySelector('[data-pool]');
+    const spentNode = document.querySelector('[data-spent]');
+    const resultsNode = document.querySelector('[data-results]');
+    const recordsNode = document.querySelector('[data-records]');
+    const rotor = document.getElementById('wheel-rotor');
+    const drawButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-draw]'));
+
+    function saveWallet() {
+      try {
+        sessionStorage.setItem(STORE_KEY, JSON.stringify(wallet));
+      } catch {
+        /* 隐私模式下忽略 */
+      }
+    }
+
+    function currentPool() {
+      return poolValueAt(Date.now(), phase);
+    }
+
+    function renderPool() {
+      if (poolNode) poolNode.textContent = formatPoints(currentPool());
+    }
+
+    function renderWallet() {
+      if (balanceNode) balanceNode.textContent = formatPoints(wallet.balance);
+      if (spentNode) spentNode.textContent = formatPoints(wallet.spent);
+      drawButtons.forEach((button) => {
+        const cost = button.dataset.draw === '10' ? WHEEL_CONFIG.tenCost : WHEEL_CONFIG.singleCost;
+        const disabled = spinning || wallet.balance < cost;
+        button.disabled = disabled;
+        button.setAttribute('aria-disabled', String(disabled));
+      });
+      if (!claimButton) return;
+      const remaining = claimCooldownRemaining(wallet, Date.now());
+      if (wallet.balance >= WHEEL_CONFIG.maxPoints) {
+        claimButton.disabled = true;
+        claimButton.textContent = '已达上限';
+        return;
+      }
+      claimButton.disabled = spinning || remaining > 0;
+      claimButton.textContent =
+        remaining > 0 ? `冷却 ${Math.ceil(remaining / 1000)}s` : `领取点券 +${formatPoints(WHEEL_CONFIG.claimAmount)}`;
+    }
+
+    function renderRecords() {
+      if (!recordsNode) return;
+      if (records.length === 0) {
+        recordsNode.replaceChildren(Object.assign(document.createElement('li'), { className: 'side-note', textContent: '暂无记录' }));
+        return;
+      }
+      recordsNode.replaceChildren(
+        ...records.map((record) => {
+          const li = document.createElement('li');
+          li.className = 'record-item';
+          const time = document.createElement('span');
+          time.className = 'mono record-time';
+          time.textContent = record.time;
+          const name = document.createElement('span');
+          name.className = 'record-name';
+          name.textContent = record.name;
+          li.append(time, name);
+          if (record.points !== null) {
+            const points = document.createElement('span');
+            points.className = 'mono record-points';
+            points.textContent = `+${formatPoints(record.points)}`;
+            li.append(points);
+          }
+          return li;
+        }),
+      );
+    }
+
+    function pushRecords(entries: { name: string; points: number | null }[]) {
+      const time = new Date().toLocaleTimeString('zh-CN', { hour12: false });
+      entries.forEach((entry) => records.unshift({ time, name: entry.name, points: entry.points }));
+      records.splice(50);
+      renderRecords();
+    }
+
+    function renderResults(entries: { name: string; points: number | null }[], drawCount: number) {
+      if (!resultsNode) return;
+      const head = document.createElement('p');
+      head.className = 'result-head';
+      head.textContent = drawCount === 1 ? '单抽结果' : `十连结果（${entries.length}）`;
+      const list = document.createElement('ul');
+      list.className = 'result-items';
+      entries.forEach((entry) => {
+        const li = document.createElement('li');
+        li.className = 'result-item';
+        const name = document.createElement('span');
+        name.textContent = entry.name;
+        li.append(name);
+        if (entry.points !== null) {
+          const points = document.createElement('span');
+          points.className = 'mono result-points';
+          points.textContent = `+${formatPoints(entry.points)}`;
+          li.append(points);
+        }
+        list.append(li);
+      });
+      resultsNode.replaceChildren(head, list);
+    }
+
+    function spinTo(index: number, done: () => void) {
+      if (!rotor) {
+        done();
+        return;
+      }
+      const centerAngle = index * payload.sectorAngle + payload.sectorAngle / 2;
+      const targetMod = (360 - centerAngle) % 360;
+      const delta = ((targetMod - (rotation % 360)) + 360) % 360;
+      rotation += 360 * 5 + delta;
+      rotor.style.transition = reducedMotion ? 'none' : 'transform 2.6s cubic-bezier(0.16, 0.84, 0.16, 1)';
+      rotor.style.transform = `rotate(${rotation}deg)`;
+      window.setTimeout(done, reducedMotion ? 0 : 2700);
+    }
+
+    function afterDraw(entries: { name: string; points: number | null }[], resetPhase: boolean) {
+      phase = resetPhase ? Math.random() * Math.PI * 2 : phase + (Math.random() - 0.5) * 0.12;
+      spinning = false;
+      renderPool();
+      pushRecords(entries);
+      renderResults(entries, entries.length);
+      renderWallet();
+    }
+
+    async function draw(count: number) {
+      if (spinning) return;
+      const cost = count === 1 ? WHEEL_CONFIG.singleCost : WHEEL_CONFIG.tenCost;
+      const next = spendPoints(wallet, cost);
+      if (!next.ok) {
+        if (resultsNode) {
+          resultsNode.replaceChildren(
+            Object.assign(document.createElement('p'), {
+              className: 'side-note',
+              textContent: '点券不足，可领取点券',
+            }),
+          );
+        }
+        return;
+      }
+      wallet = next.wallet;
+      saveWallet();
+      spinning = true;
+      renderWallet();
+
+      const poolAtDraw = currentPool();
+      const entries: { name: string; points: number | null }[] = [];
+      let firstIndex = 0;
+      for (let i = 0; i < count; i += 1) {
+        const index = weightedPick(items, secureRandom());
+        if (i === 0) firstIndex = index;
+        const name = items[index].name;
+        entries.push({ name, points: prizePoints(name, poolAtDraw) });
+      }
+
+      const hitJackpot = entries.some((entry) => entry.points !== null && entry.name.startsWith('100%'));
+      spinTo(firstIndex, () => afterDraw(entries, hitJackpot));
+    }
+
+    drawButtons.forEach((button) => {
+      button.addEventListener('click', () => {
+        void draw(button.dataset.draw === '10' ? 10 : 1);
+      });
+    });
+
+    claimButton?.addEventListener('click', () => {
+      const result = claimPoints(wallet, Date.now());
+      if (!result.ok) return;
+      wallet = result.wallet;
+      saveWallet();
+      renderWallet();
+    });
+
+    renderPool();
+    renderWallet();
+    renderRecords();
+    window.setInterval(() => {
+      if (!spinning) renderPool();
+      renderWallet();
+    }, 1000);
+
+    /* --------------------------------- 计算器 -------------------------------- */
+
+    const expected = payload.expectedLuckyCoinsPerDraw;
+    const hitPercent = payload.luckyCoinHitPercent;
+
+    const out = (target: string) => document.querySelector<HTMLElement>(`[data-out="${target}"]`);
+
+    function renderPairs(node: HTMLElement | null, pairs: [string, string][]) {
+      if (!node) return;
+      node.replaceChildren(
+        ...pairs.flatMap(([label, value]) => {
+          const dt = document.createElement('dt');
+          dt.textContent = label;
+          const dd = document.createElement('dd');
+          dd.className = 'mono';
+          dd.textContent = value;
+          return [dt, dd];
+        }),
+      );
+    }
+
+    const drawsInput = document.getElementById('calc-draws') as HTMLInputElement | null;
+    const targetInput = document.getElementById('calc-target') as HTMLInputElement | null;
+    const budgetInput = document.getElementById('calc-budget') as HTMLInputElement | null;
+
+    function updateCalculator() {
+      const draws = Math.floor(Number(drawsInput?.value ?? 0));
+      if (Number.isFinite(draws) && draws > 0) {
+        const result = calcByDraws(draws, expected, hitPercent);
+        renderPairs(out('draws'), [
+          ['预计花费点券', formatPoints(result.cost)],
+          ['期望获得幸运币', result.expectedCoins.toFixed(2)],
+          ['至少获得 1 次幸运币', `${result.atLeastOncePct.toFixed(2)}%`],
+        ]);
+      } else {
+        renderPairs(out('draws'), [['预计花费点券', '请输入正整数抽数']]);
+      }
+
+      const target = Math.floor(Number(targetInput?.value ?? 0));
+      if (Number.isFinite(target) && target > 0) {
+        const result = calcByTarget(target, expected);
+        renderPairs(out('target'), [
+          ['期望需要抽数', result.draws.toFixed(2)],
+          ['期望花费点券', `约 ${formatPoints(result.cost)}`],
+        ]);
+      } else {
+        renderPairs(out('target'), [['期望需要抽数', '请输入正整数目标']]);
+      }
+
+      const budget = Math.floor(Number(budgetInput?.value ?? 0));
+      if (Number.isFinite(budget) && budget >= 0) {
+        const result = calcByBudget(budget, expected);
+        renderPairs(out('budget'), [
+          ['最多可抽次数', formatNumber(result.draws)],
+          ['剩余点券', formatPoints(result.remainder)],
+          ['期望获得幸运币', result.expectedCoins.toFixed(2)],
+        ]);
+      } else {
+        renderPairs(out('budget'), [['最多可抽次数', '请输入非负整数预算']]);
+      }
+    }
+
+    [drawsInput, targetInput, budgetInput].forEach((input) => input?.addEventListener('input', updateCalculator));
+    updateCalculator();
+
+    const tabs = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-mode]'));
+    function selectMode(mode: string) {
+      tabs.forEach((tab) => {
+        const active = tab.dataset.mode === mode;
+        tab.setAttribute('aria-selected', String(active));
+        tab.tabIndex = active ? 0 : -1;
+      });
+      ['draws', 'target', 'budget'].forEach((key) => {
+        const panel = document.getElementById(`panel-${key}`);
+        if (panel) panel.hidden = key !== mode;
+      });
+    }
+
+    tabs.forEach((tab) => {
+      tab.addEventListener('click', () => selectMode(tab.dataset.mode ?? 'draws'));
+      tab.addEventListener('keydown', (event) => {
+        if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+        event.preventDefault();
+        const current = tabs.indexOf(tab);
+        const next = event.key === 'ArrowRight' ? (current + 1) % tabs.length : (current - 1 + tabs.length) % tabs.length;
+        tabs[next].focus();
+        selectMode(tabs[next].dataset.mode ?? 'draws');
+      });
+    });
+  </script>
+</BaseLayout>
+
+<style>
+  .wheel-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 12px 24px;
+  }
+
+  .wallet {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 14px;
+  }
+
+  .wallet-label {
+    font-size: 0.7rem;
+    letter-spacing: 0.08em;
+    color: var(--text-faint);
+  }
+
+  .wallet-value {
+    font-family: var(--font-serif);
+    font-size: 1.4rem;
+    color: var(--text);
+  }
+
+  .wheel-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(260px, 330px);
+    gap: clamp(20px, 3vw, 40px);
+    align-items: start;
+  }
+
+  .wheel-stage {
+    position: relative;
+    width: min(100%, 470px);
+    margin-inline: auto;
+    aspect-ratio: 1;
+  }
+
+  .wheel-svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  #wheel-rotor {
+    transform-origin: 180px 180px;
+  }
+
+  .wheel-ring {
+    fill: var(--surface);
+    stroke: var(--border-strong);
+    stroke-width: 1;
+  }
+
+  .wheel-outline {
+    fill: none;
+    stroke: var(--border-strong);
+    stroke-width: 1;
+  }
+
+  .sector path {
+    stroke: var(--bg);
+    stroke-width: 1;
+  }
+
+  .sector.tone-0 path { fill: #16233a; }
+  .sector.tone-1 path { fill: #1c2b45; }
+  .sector.tone-2 path { fill: #223353; }
+  .sector.tone-3 path { fill: #2a3c5d; }
+  .sector.tone-4 path { fill: #1f2c22; }
+
+  .sector-label {
+    fill: #e9eef8;
+    font-family: var(--font-sans);
+    letter-spacing: 0.02em;
+  }
+
+  :root[data-theme='light'] .sector.tone-0 path { fill: #dfe6f2; }
+  :root[data-theme='light'] .sector.tone-1 path { fill: #e9eef7; }
+  :root[data-theme='light'] .sector.tone-2 path { fill: #d3ddec; }
+  :root[data-theme='light'] .sector.tone-3 path { fill: #dde5f0; }
+  :root[data-theme='light'] .sector.tone-4 path { fill: #e4e9dd; }
+  :root[data-theme='light'] .sector-label { fill: #1b2434; }
+
+  .wheel-pointer {
+    position: absolute;
+    top: -2px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 0;
+    height: 0;
+    border-left: 9px solid transparent;
+    border-right: 9px solid transparent;
+    border-top: 18px solid var(--gold);
+    z-index: 3;
+  }
+
+  .wheel-hub {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 8px;
+    pointer-events: none;
+  }
+
+  .hub-btn {
+    pointer-events: auto;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 132px;
+    background: var(--surface);
+  }
+
+  .hub-btn.btn-primary {
+    background: var(--gold);
+    color: var(--bg-deep);
+  }
+
+  .hub-cost {
+    font-size: 0.66rem;
+    opacity: 0.8;
+  }
+
+  .wheel-side {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  .side-label {
+    font-size: 0.7rem;
+    letter-spacing: 0.08em;
+    color: var(--text-faint);
+  }
+
+  .pool-value {
+    margin-top: 4px;
+    font-family: var(--font-serif);
+    font-size: clamp(1.7rem, 3vw, 2.2rem);
+    color: var(--text);
+    transition: color 0.3s ease;
+  }
+
+  .side-note {
+    font-size: 0.68rem;
+    line-height: 1.7;
+    color: var(--text-faint);
+  }
+
+  .result-list,
+  .record-list {
+    margin-top: 8px;
+    max-height: 260px;
+    overflow: auto;
+  }
+
+  .result-head {
+    font-size: 0.74rem;
+    color: var(--text-dim);
+  }
+
+  .result-items,
+  .record-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .result-item,
+  .record-item {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 10px;
+    padding: 6px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 0.8rem;
+    color: var(--text);
+  }
+
+  .record-time {
+    font-size: 0.68rem;
+    color: var(--text-faint);
+  }
+
+  .record-name {
+    flex: 1 1 120px;
+    min-width: 0;
+  }
+
+  .record-points,
+  .result-points {
+    font-size: 0.74rem;
+    color: var(--gold-text);
+  }
+
+  .calc {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    max-width: 560px;
+  }
+
+  .calc-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 18px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .calc-tab {
+    border: 0;
+    background: transparent;
+    padding: 2px 0 8px;
+    color: var(--text-faint);
+    font-family: var(--font-sans);
+    font-size: 0.78rem;
+    letter-spacing: 0.02em;
+    cursor: pointer;
+    border-bottom: 1px solid transparent;
+  }
+
+  .calc-tab[aria-selected='true'] {
+    color: var(--gold-text);
+    border-bottom-color: var(--gold);
+  }
+
+  .calc-panel {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 14px;
+  }
+
+  .calc-label {
+    font-size: 0.7rem;
+    letter-spacing: 0.06em;
+    color: var(--text-dim);
+  }
+
+  .calc-input {
+    width: 140px;
+    height: 40px;
+    padding: 0 10px;
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    color: var(--text);
+    font-size: 0.9rem;
+  }
+
+  .calc-out {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 6px 18px;
+    margin: 6px 0 0;
+    width: 100%;
+  }
+
+  .calc-out dt {
+    font-size: 0.72rem;
+    color: var(--text-faint);
+  }
+
+  .calc-out dd {
+    margin: 0;
+    font-size: 0.86rem;
+    color: var(--text);
+  }
+
+  .odds-table {
+    max-width: 620px;
+  }
+
+  .col-prob {
+    width: 120px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .odds-summary {
+    margin-top: 14px;
+    font-size: 0.72rem;
+    line-height: 1.8;
+    color: var(--text-dim);
+  }
+
+  @media (max-width: 900px) {
+    .wheel-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .wheel-stage {
+      width: min(100%, 420px);
+    }
+  }
+
+  @media (max-width: 480px) {
+    .hub-btn {
+      min-width: 116px;
+    }
+
+    .wallet {
+      width: 100%;
+      justify-content: space-between;
+    }
+  }
+</style>
