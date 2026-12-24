@@ -37,7 +37,7 @@ const sectors = wheel.items.map((item, index) => {
     path: `M ${CENTER} ${CENTER} L ${x1.toFixed(2)} ${y1.toFixed(2)} A ${RADIUS} ${RADIUS} 0 ${largeArc} 1 ${x2.toFixed(2)} ${y2.toFixed(2)} Z`,
     labelAngle,
     labelRotate: flipped ? labelAngle + 180 : labelAngle,
-    labelY: flipped ? CENTER + RADIUS * 0.62 : CENTER - RADIUS * 0.62,
+    labelY: Number((flipped ? CENTER + RADIUS * 0.62 : CENTER - RADIUS * 0.62).toFixed(2)),
     lines: splitLabel(item.name),
     labelSize: item.name.length > 9 ? 10.5 : 11.5,
     tone: index % 5,
@@ -68,7 +68,7 @@ const hitText = wheel.luckyCoinHitPercent.toFixed(2);
   </header>
 
   <section class="sec wheel-main">
-    <div class="page wheel-grid">
+    <div class="page wheel-grid wheel-page">
       <div class="wheel-stage">
         <span class="wheel-pointer" aria-hidden="true"></span>
         <svg class="wheel-svg" viewBox={`0 0 ${SIZE} ${SIZE}`} role="img" aria-label={`大转盘：${wheel.items.length} 个奖品，扇区等分展示，实际结果按概率权重抽取`}>
@@ -139,7 +139,7 @@ const hitText = wheel.luckyCoinHitPercent.toFixed(2);
   </section>
 
   <section class="sec" aria-labelledby="calc-title">
-    <div class="page">
+    <div class="page wheel-page">
       <div class="sec-head">
         <span class="sec-index">02</span>
         <h2 class="sec-title" id="calc-title">幸运币计算工具</h2>
@@ -271,7 +271,7 @@ const hitText = wheel.luckyCoinHitPercent.toFixed(2);
     }
 
     let wallet = loadWallet();
-    let phase = Math.random() * Math.PI * 2;
+    let phase = 0;
     let spinning = false;
     let rotation = 0;
     const records: { time: string; name: string; points: number | null }[] = [];
@@ -541,10 +541,19 @@ const hitText = wheel.luckyCoinHitPercent.toFixed(2);
     tabs.forEach((tab) => {
       tab.addEventListener('click', () => selectMode(tab.dataset.mode ?? 'draws'));
       tab.addEventListener('keydown', (event) => {
-        if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+        const forward = event.key === 'ArrowRight' || event.key === 'End';
+        const backward = event.key === 'ArrowLeft' || event.key === 'Home';
+        if (!forward && !backward) return;
         event.preventDefault();
         const current = tabs.indexOf(tab);
-        const next = event.key === 'ArrowRight' ? (current + 1) % tabs.length : (current - 1 + tabs.length) % tabs.length;
+        const next =
+          event.key === 'Home'
+            ? 0
+            : event.key === 'End'
+              ? tabs.length - 1
+              : forward
+                ? (current + 1) % tabs.length
+                : (current - 1 + tabs.length) % tabs.length;
         tabs[next].focus();
         selectMode(tabs[next].dataset.mode ?? 'draws');
       });
@@ -701,57 +710,11 @@ const hitText = wheel.luckyCoinHitPercent.toFixed(2);
     transition: color 0.3s ease;
   }
 
-  .side-note {
-    font-size: 0.68rem;
-    line-height: 1.7;
-    color: var(--text-faint);
-  }
-
   .result-list,
   .record-list {
     margin-top: 8px;
     max-height: 260px;
     overflow: auto;
-  }
-
-  .result-head {
-    font-size: 0.74rem;
-    color: var(--text-dim);
-  }
-
-  .result-items,
-  .record-list {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-  }
-
-  .result-item,
-  .record-item {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 4px 10px;
-    padding: 6px 0;
-    border-bottom: 1px solid var(--border);
-    font-size: 0.8rem;
-    color: var(--text);
-  }
-
-  .record-time {
-    font-size: 0.68rem;
-    color: var(--text-faint);
-  }
-
-  .record-name {
-    flex: 1 1 120px;
-    min-width: 0;
-  }
-
-  .record-points,
-  .result-points {
-    font-size: 0.74rem;
-    color: var(--gold-text);
   }
 
   .calc {
@@ -816,17 +779,6 @@ const hitText = wheel.luckyCoinHitPercent.toFixed(2);
     width: 100%;
   }
 
-  .calc-out dt {
-    font-size: 0.72rem;
-    color: var(--text-faint);
-  }
-
-  .calc-out dd {
-    margin: 0;
-    font-size: 0.86rem;
-    color: var(--text);
-  }
-
   .odds-table {
     max-width: 620px;
   }
@@ -863,5 +815,66 @@ const hitText = wheel.luckyCoinHitPercent.toFixed(2);
       width: 100%;
       justify-content: space-between;
     }
+  }
+</style>
+
+<style is:global>
+  /* 结果、记录与计算器输出由脚本动态创建，scoped 样式无法命中，统一挂在 .wheel-page 下 */
+  .wheel-page .side-note {
+    margin: 0;
+    font-size: 0.68rem;
+    line-height: 1.7;
+    color: var(--text-faint);
+  }
+
+  .wheel-page .result-head {
+    margin: 0 0 4px;
+    font-size: 0.74rem;
+    color: var(--text-dim);
+  }
+
+  .wheel-page .result-items {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .wheel-page .result-item,
+  .wheel-page .record-item {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 10px;
+    padding: 6px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 0.8rem;
+    color: var(--text);
+  }
+
+  .wheel-page .record-time {
+    font-size: 0.68rem;
+    color: var(--text-faint);
+  }
+
+  .wheel-page .record-name {
+    flex: 1 1 120px;
+    min-width: 0;
+  }
+
+  .wheel-page .record-points,
+  .wheel-page .result-points {
+    font-size: 0.74rem;
+    color: var(--gold-text);
+  }
+
+  .wheel-page .calc-out dt {
+    font-size: 0.72rem;
+    color: var(--text-faint);
+  }
+
+  .wheel-page .calc-out dd {
+    margin: 0;
+    font-size: 0.86rem;
+    color: var(--text);
   }
 </style>

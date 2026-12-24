@@ -4,7 +4,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { parseLuckyCoins, summarizeWheel } from '../scripts/build-data.mjs';
+import { parseLuckyCoins, parseProbability, summarizeWheel } from '../scripts/build-data.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const data = JSON.parse(await readFile(path.join(ROOT, 'src', 'data', 'clan.generated.json'), 'utf8'));
@@ -29,6 +29,17 @@ test('幸运币数量解析兼容多种乘号写法', () => {
   assert.equal(parseLuckyCoins('幸运币*20'), 20);
   assert.equal(parseLuckyCoins('幸运币 X 20'), 20);
   assert.equal(parseLuckyCoins('白金币×1000'), null);
+});
+
+test('概率解析同时兼容数值与带 % 的文本', () => {
+  assert.equal(parseProbability(5.5), 5.5);
+  assert.equal(parseProbability('5.5%'), 5.5);
+  assert.equal(parseProbability('5.5％'), 5.5);
+  assert.equal(parseProbability(' 20 % '), 20);
+  assert.equal(parseProbability('0.0005%'), 0.0005);
+  assert.equal(parseProbability('31.3895%'), 31.3895);
+  assert.equal(Number.isNaN(parseProbability('—')), true);
+  assert.equal(Number.isNaN(parseProbability(null)), true);
 });
 
 test('期望幸运币与命中率由概率表算出', () => {

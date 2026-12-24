@@ -1233,6 +1233,14 @@ export function parsePoolPercent(name) {
   return matched ? Number(matched[1]) : null;
 }
 
+/** 概率单元格解析：数值直接使用，文本去掉 % 后转数字，失败返回 NaN */
+export function parseProbability(value) {
+  if (typeof value === 'number') return value;
+  const text = String(value ?? '').replace(/[%％\s]/g, '');
+  if (text === '') return Number.NaN;
+  return Number(text);
+}
+
 /**
  * 纯函数：由概率表计算期望幸运币与命中率。
  * 概率合计不为 100 时按源概率计期望（与模拟的归一化口径一致，仅缩放到 100%）。
@@ -1280,7 +1288,7 @@ function buildWheel(sheet) {
     if (!name) continue;
 
     const rawProbability = readCell(row.getCell(cols.probability));
-    const probability = typeof rawProbability.value === 'number' ? rawProbability.value : Number(textOf(rawProbability.value));
+    const probability = parseProbability(rawProbability.value);
     if (!Number.isFinite(probability) || probability < 0) {
       warn('WHEEL_PROBABILITY_INVALID', `概率不是非负数字：「${textOf(rawProbability.value)}」，已跳过该行`, ctx);
       continue;
