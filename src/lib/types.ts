@@ -96,6 +96,11 @@ export interface CardKind {
   note: string | null;
 }
 
+export interface CardCatalogGroup {
+  name: string;
+  cards: string[];
+}
+
 export interface ClanMeta {
   sourceFile: string;
   generatedAt: string;
@@ -108,6 +113,7 @@ export interface ClanMeta {
     leadersHistory: number;
     cardKinds: number;
     cardLevels: number;
+    cardCatalogCards: number;
     wheelItems: number;
   };
   warnings: DataWarning[];
@@ -136,5 +142,6 @@ export interface ClanData {
     history: LeaderRecord[];
   };
   cards: CardKind[];
+  cardCatalog: CardCatalogGroup[];
   wheel: WheelData;
 }

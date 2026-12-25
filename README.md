@@ -47,6 +47,17 @@ npm run dev
 - 同一周号重复、日期分隔符混用、跨度过长、反向日期、年份区块不连续、公式无缓存结果、卡牌总计不一致等异常会在构建日志中告警，并计入该行 `needsReview`，但**不阻断构建**；
 - 结构性错误（文件损坏、缺工作表、缺必需表头）会直接使构建失败并输出中文错误。
 - 大转盘概率取自 `大转盘概率` 表（表头：转盘物品 / 概率 / 单位），按源表行顺序作为扇区顺序；概率合计不为 100% 时只告警，页面展示源概率，模拟按总概率归一化。
+- 道具卡大全取自 `道具卡大全` 表：表头行按 `白卡` / `蓝卡` / `紫卡` 文字识别（不依赖固定行号），每个有表头的列按源表列顺序输出一组，列内纵向列出卡名并跳过空白单元格，输出到 `clan.generated.json` 顶层 `cardCatalog`（`{ name, cards }[]`）。缺工作表、缺表头或全表无有效卡牌时构建失败；某组为空只告警，不写入空名称。
+
+## 道具卡升级
+
+`/cards` 页按「三卡总计 → 01 升级计算工具 → 02 道具卡大全 → 03 逐级明细」排列：
+
+- 升级计算工具：选择卡种、当前等级、目标等级后即时计算所需万能碎片与白金币，目标等级选项始终高于当前等级；
+- 计算口径：只累计「当前等级之后、目标等级之前（含目标）」的等级行，当前等级自身的消耗不计入；从 1 级起算即 2～目标等级，1 级「新卡直购」没有数字消耗，不参与计算；
+- 计算只输出万能碎片与白金币两项，不给本体碎片方案；等级行数值缺失时该级不计入并标记待核对，不产生 `NaN`；
+- 逻辑放在 `src/lib/card-upgrade.mjs`（`sumUpgradeCost`），页面内联数据与客户端脚本共用同一实现；
+- 道具卡大全只做展示，不参与计算。
 
 ## 脚本
 
@@ -92,6 +103,7 @@ tests/contrast.test.mjs      主题对比度校验（WCAG AA）
 tests/inline-json.test.mjs   内联 JSON 转义校验
 tests/wheel.test.mjs         大转盘纯逻辑（卡池、权重、钱包、计算器）
 tests/wheel-data.test.mjs    大转盘概率解析与生成数据校验
+tests/card-upgrade.test.mjs  卡牌升级计算纯逻辑（区间口径、非法区间、缺失数值）
 .github/workflows/static.yml GitHub Pages 构建与发布
 src/data/site.config.ts      站点配置（站名、描述、siteUrl）
 src/data/clan.generated.json 构建产物，需提交给 CI 使用
@@ -102,7 +114,9 @@ src/layouts/BaseLayout.astro 语义化骨架、主题首绘脚本、SEO
 src/pages/                   首页 / rankings / rewards / leaders / cards / search / 404
 src/pages/search.astro       成员检索页（表单 + WebCrypto 校验 + 档案时间线）
 src/pages/wheel.astro        大转盘页（SVG 转盘、点券钱包、幸运币计算器、概率表）
+src/pages/cards.astro        道具卡页（升级计算工具、道具卡大全、逐级明细）
 src/lib/wheel.mjs            大转盘纯逻辑（卡池、权重抽取、钱包、计算器）
+src/lib/card-upgrade.mjs     卡牌升级纯逻辑（sumUpgradeCost，页面与测试共用）
 src/styles/global.css        设计 token（深色 + 浅色）与通用样式
 public/                      favicon 与 robots.txt（robots 随产物发布到子路径）
 ```

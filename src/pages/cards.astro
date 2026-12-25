@@ -2,12 +2,15 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import {
   allLevelRangeLabel,
+  cardCatalog,
   cardKinds,
   cardTotalsNote,
   countedLevelRangeLabel,
   levelRangeOf,
   num,
 } from '../lib/clan';
+import { sumUpgradeCost } from '../lib/card-upgrade.mjs';
+import { toInlineJson } from '../lib/inline-json.mjs';
 
 const cellText = (value: number | null, text: string | null, pending: boolean) => {
   if (typeof value === 'number') return num(value);
@@ -17,11 +20,49 @@ const cellText = (value: number | null, text: string | null, pending: boolean) =
 };
 
 const kindNames = cardKinds.map((kind) => kind.name).join('、');
+
+/* 计算工具：控件选项与默认值都由卡牌等级数据推导 */
+const costModel = cardKinds.map((kind) => ({
+  name: kind.name,
+  levels: kind.levels
+    .filter((level) => typeof level.level === 'number')
+    .map((level) => ({
+      level: level.level as number,
+      universalShards: level.universalShards,
+      coins: level.coins,
+    })),
+}));
+const costJson = toInlineJson(costModel);
+
+const levelNumbersOf = (index: number) =>
+  (costModel[index]?.levels ?? []).map((level) => level.level).sort((a, b) => a - b);
+
+const defaultKindIndex = Math.max(
+  0,
+  costModel.findIndex((kind) => kind.name === '蓝卡'),
+);
+const defaultLevels = levelNumbersOf(defaultKindIndex);
+const defaultCurrentLevel = defaultLevels.includes(2) ? 2 : (defaultLevels[0] ?? 1);
+const defaultTargetLevel =
+  defaultLevels.find((level) => level > defaultCurrentLevel + 1) ??
+  defaultLevels[defaultLevels.length - 1] ??
+  defaultCurrentLevel;
+const defaultCost = costModel[defaultKindIndex]
+  ? sumUpgradeCost(costModel[defaultKindIndex], defaultCurrentLevel, defaultTargetLevel)
+  : null;
+const defaultKindName = costModel[defaultKindIndex]?.name ?? '—';
+const defaultRange = defaultCost
+  ? `${defaultKindName} · ${defaultCurrentLevel}级 → ${defaultTargetLevel}级 · 统计 ${
+      defaultCost.includedLevels[0]
+    }${defaultCost.steps > 1 ? `～${defaultCost.includedLevels[defaultCost.includedLevels.length - 1]}` : ''} 级`
+  : '';
+
+const catalogTotal = cardCatalog.reduce((sum, group) => sum + group.cards.length, 0);
 ---
 
 <BaseLayout
   title="卡牌升级"
-  description={`梦杭家族道具卡升级速查：${kindNames} ${allLevelRangeLabel ?? '各'} 级的碎片、万能碎片与白金币消耗明细及总计。`}
+  description={`梦杭家族道具卡升级速查：${kindNames} ${allLevelRangeLabel ?? '各'} 级的碎片、万能碎片与白金币消耗明细，含升级计算工具与 ${catalogTotal} 张道具卡大全。`}
 >
   <header class="page-head">
     <div class="page">
@@ -30,6 +71,7 @@ const kindNames = cardKinds.map((kind) => kind.name).join('、');
         <span>{num(cardKinds.length)} 个卡种</span>
         <span>{allLevelRangeLabel ?? '—'} 级</span>
         <span>总计统计 {countedLevelRangeLabel ?? '—'} 级</span>
+        <span>大全 {num(catalogTotal)} 张</span>
       </p>
     </div>
   </header>
@@ -62,6 +104,108 @@ const kindNames = cardKinds.map((kind) => kind.name).join('、');
 
     <div class="sec-head section-head">
       <span class="sec-index">01</span>
+      <h2 class="sec-title" id="calc-title">升级计算工具</h2>
+    </div>
+
+    <div class="calc-tool" aria-labelledby="calc-title">
+      <div class="calc-controls">
+        <label class="calc-field">
+          <span class="tot-label">卡种</span>
+          <select class="calc-select" data-kind>
+            {
+              costModel.map((kind, index) => (
+                <option value={String(index)} selected={index === defaultKindIndex}>
+                  {kind.name}
+                </option>
+              ))
+            }
+          </select>
+        </label>
+
+        <label class="calc-field">
+          <span class="tot-label">当前等级</span>
+          <select class="calc-select mono" data-current>
+            {
+              defaultLevels
+                .filter((level) => level < Math.max(...defaultLevels))
+                .map((level) => (
+                  <option value={String(level)} selected={level === defaultCurrentLevel}>
+                    {level} 级
+                  </option>
+                ))
+            }
+          </select>
+        </label>
+
+        <label class="calc-field">
+          <span class="tot-label">目标等级</span>
+          <select class="calc-select mono" data-target>
+            {
+              defaultLevels
+                .filter((level) => level > defaultCurrentLevel)
+                .map((level) => (
+                  <option value={String(level)} selected={level === defaultTargetLevel}>
+                    {level} 级
+                  </option>
+                ))
+            }
+          </select>
+        </label>
+      </div>
+
+      <div class="calc-result" aria-live="polite">
+        <div class="calc-cell">
+          <span class="tot-label">需要万能碎片</span>
+          <span class="calc-value mono" data-out="shards">
+            {defaultCost
+              ? defaultCost.missingUniversalShards
+                ? '待核对'
+                : num(defaultCost.totalUniversalShards)
+              : '—'}
+          </span>
+        </div>
+        <div class="calc-cell">
+          <span class="tot-label">需要白金币</span>
+          <span class="calc-value mono" data-out="coins">
+            {defaultCost
+              ? defaultCost.missingCoins
+                ? '待核对'
+                : num(defaultCost.totalCoins)
+              : '—'}
+          </span>
+        </div>
+      </div>
+      <p class="calc-range" data-range>{defaultRange}</p>
+    </div>
+
+    <div class="sec-head section-head">
+      <span class="sec-index">02</span>
+      <h2 class="sec-title">道具卡大全</h2>
+      <span class="sec-note">共 {num(catalogTotal)} 张</span>
+    </div>
+
+    <div class="catalog-grid">
+      {
+        cardCatalog.map((group) => (
+          <section class="catalog-group" aria-labelledby={`catalog-${group.name}`}>
+            <div class="catalog-head">
+              <h3 class="catalog-name" id={`catalog-${group.name}`}>
+                {group.name}
+              </h3>
+              <span class="mono card-count">{group.cards.length} 张</span>
+            </div>
+            <ul class="catalog-list">
+              {group.cards.map((card) => (
+                <li>{card}</li>
+              ))}
+            </ul>
+          </section>
+        ))
+      }
+    </div>
+
+    <div class="sec-head section-head">
+      <span class="sec-index">03</span>
       <h2 class="sec-title">逐级明细</h2>
     </div>
 
@@ -116,6 +260,8 @@ const kindNames = cardKinds.map((kind) => kind.name).join('、');
       }
     </div>
 
+    <script type="application/json" id="card-cost-data" set:html={costJson}></script>
+
     <p class="foot-note">
       {cardTotalsNote}。
       {cardKinds.some((kind) => kind.totalsSource === 'computed') && ' 部分卡种缺少总计行，已按数据行求和。'}
@@ -123,6 +269,102 @@ const kindNames = cardKinds.map((kind) => kind.name).join('、');
     </p>
   </div>
 </BaseLayout>
+
+<script>
+  import { sumUpgradeCost } from '../lib/card-upgrade.mjs';
+
+  type CostLevel = { level: number; universalShards: number | null; coins: number | null };
+  type CostKind = { name: string; levels: CostLevel[] };
+
+  const payload = document.getElementById('card-cost-data')?.textContent ?? '[]';
+  const kinds = JSON.parse(payload) as CostKind[];
+
+  const kindSelect = document.querySelector<HTMLSelectElement>('[data-kind]');
+  const currentSelect = document.querySelector<HTMLSelectElement>('[data-current]');
+  const targetSelect = document.querySelector<HTMLSelectElement>('[data-target]');
+  const shardsOut = document.querySelector<HTMLElement>('[data-out="shards"]');
+  const coinsOut = document.querySelector<HTMLElement>('[data-out="coins"]');
+  const rangeOut = document.querySelector<HTMLElement>('[data-range]');
+  const formatter = new Intl.NumberFormat('zh-CN');
+
+  const levelsOf = (kind: CostKind | undefined) =>
+    (kind?.levels ?? []).map((item) => item.level).sort((a, b) => a - b);
+
+  function fillLevels(select: HTMLSelectElement, values: number[], preferred: number) {
+    const chosen = values.includes(preferred) ? preferred : values[0];
+    select.replaceChildren(
+      ...values.map((value) => {
+        const option = document.createElement('option');
+        option.value = String(value);
+        option.textContent = `${value} 级`;
+        if (value === chosen) option.selected = true;
+        return option;
+      }),
+    );
+  }
+
+  function render() {
+    const kind = kinds[Number(kindSelect?.value ?? 0)] ?? kinds[0];
+    if (!kind || !currentSelect || !targetSelect) return;
+    const current = Number(currentSelect.value);
+    const target = Number(targetSelect.value);
+
+    if (!Number.isInteger(current) || !Number.isInteger(target) || target <= current) {
+      if (shardsOut) shardsOut.textContent = '—';
+      if (coinsOut) coinsOut.textContent = '—';
+      if (rangeOut) rangeOut.textContent = '目标等级需高于当前等级';
+      return;
+    }
+
+    const cost = sumUpgradeCost(kind, current, target);
+    if (!cost) {
+      if (shardsOut) shardsOut.textContent = '—';
+      if (coinsOut) coinsOut.textContent = '—';
+      if (rangeOut) rangeOut.textContent = '当前区间不在该卡种的等级范围内';
+      return;
+    }
+
+    if (shardsOut) {
+      shardsOut.textContent = cost.missingUniversalShards
+        ? '待核对'
+        : formatter.format(cost.totalUniversalShards);
+    }
+    if (coinsOut) {
+      coinsOut.textContent = cost.missingCoins ? '待核对' : formatter.format(cost.totalCoins);
+    }
+    if (rangeOut) {
+      const first = cost.includedLevels[0];
+      const last = cost.includedLevels[cost.includedLevels.length - 1];
+      const span = cost.steps > 1 ? `${first}～${last}` : String(first);
+      rangeOut.textContent = `${kind.name} · ${current}级 → ${target}级 · 统计 ${span} 级${
+        cost.hasMissingCost ? ' · 部分等级消耗待核对' : ''
+      }`;
+    }
+  }
+
+  kindSelect?.addEventListener('change', () => {
+    const levels = levelsOf(kinds[Number(kindSelect.value)]);
+    const maxLevel = Math.max(...levels);
+    if (currentSelect) fillLevels(currentSelect, levels.filter((level) => level < maxLevel), 2);
+    if (targetSelect && currentSelect) {
+      const current = Number(currentSelect.value);
+      fillLevels(targetSelect, levels.filter((level) => level > current), current + 2);
+    }
+    render();
+  });
+
+  currentSelect?.addEventListener('change', () => {
+    const kind = kinds[Number(kindSelect?.value ?? 0)];
+    const levels = levelsOf(kind);
+    const current = Number(currentSelect.value);
+    if (targetSelect) fillLevels(targetSelect, levels.filter((level) => level > current), current + 2);
+    render();
+  });
+
+  targetSelect?.addEventListener('change', render);
+
+  render();
+</script>
 
 <style>
   .totals-strip {
@@ -265,6 +507,112 @@ const kindNames = cardKinds.map((kind) => kind.name).join('、');
     line-height: 1.85;
     color: var(--text-faint);
     max-width: 76ch;
+  }
+
+  .calc-tool {
+    display: grid;
+    gap: 16px;
+    padding-top: 6px;
+  }
+
+  .calc-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px 18px;
+  }
+
+  .calc-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 130px;
+  }
+
+  .calc-select {
+    height: 40px;
+    min-width: 130px;
+    padding: 0 10px;
+    border: 1px solid var(--border-strong);
+    border-radius: 0;
+    background: var(--surface);
+    color: var(--text);
+    font-family: var(--font-sans);
+    font-size: 0.86rem;
+    letter-spacing: 0.02em;
+  }
+
+  .calc-select.mono {
+    font-family: var(--font-mono);
+  }
+
+  .calc-result {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .calc-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 14px 0 12px;
+    min-width: 0;
+  }
+
+  .calc-cell + .calc-cell {
+    padding-left: 20px;
+    border-left: 1px solid var(--border-soft);
+  }
+
+  .calc-value {
+    font-family: var(--font-serif);
+    font-size: clamp(1.45rem, 3vw, 1.95rem);
+    line-height: 1.1;
+    letter-spacing: 0.02em;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .calc-range {
+    font-size: 0.72rem;
+    line-height: 1.7;
+    color: var(--text-faint);
+  }
+
+  .catalog-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 24px 30px;
+    align-items: start;
+  }
+
+  .catalog-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .catalog-name {
+    font-family: var(--font-serif);
+    font-size: 1.04rem;
+    letter-spacing: 0.18em;
+  }
+
+  .catalog-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .catalog-list li {
+    padding: 7px 0;
+    border-bottom: 1px solid var(--border-soft);
+    font-size: 0.84rem;
+    color: var(--text);
   }
 
   @media (max-width: 820px) {

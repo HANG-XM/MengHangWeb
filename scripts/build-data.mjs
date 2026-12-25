@@ -966,6 +966,58 @@ function buildCards(sheet) {
   return kinds;
 }
 
+/* --------------------------------- 道具卡大全 --------------------------------- */
+
+const CATALOG_GROUP_NAMES = ['白卡', '蓝卡', '紫卡'];
+
+/** 读「道具卡大全」：表头行按「白卡 / 蓝卡 / 紫卡」定位，每列表头下方纵向列出卡名。 */
+export function buildCardCatalog(sheet) {
+  let headerRowNumber = null;
+  let headerColumns = new Map();
+
+  for (let r = 1; r <= Math.min(sheet.rowCount, 40); r += 1) {
+    const row = sheet.getRow(r);
+    const found = new Map();
+    row.eachCell({ includeEmpty: false }, (cell, col) => {
+      const text = normalizeHeader(textOf(cell));
+      if (CATALOG_GROUP_NAMES.includes(text) && !found.has(col)) found.set(col, text);
+    });
+    if (found.size > headerColumns.size) {
+      headerRowNumber = r;
+      headerColumns = found;
+    }
+  }
+
+  if (headerRowNumber === null || headerColumns.size === 0) {
+    fail(`工作表「${sheet.name}」缺少「白卡 / 蓝卡 / 紫卡」表头行`);
+  }
+
+  const groups = [...headerColumns.entries()]
+    .sort((a, b) => a[0] - b[0])
+    .map(([col, name]) => {
+      const cards = [];
+      for (let r = headerRowNumber + 1; r <= sheet.rowCount; r += 1) {
+        const text = textOf(sheet.getRow(r).getCell(col));
+        if (!text) continue;
+        cards.push(text);
+      }
+      if (cards.length === 0) {
+        warn('CARD_CATALOG_EMPTY', `「${name}」分组没有任何卡牌`, { sheet: sheet.name });
+      }
+      return { name, cards };
+    });
+
+  if (groups.reduce((sum, group) => sum + group.cards.length, 0) === 0) {
+    fail(`工作表「${sheet.name}」没有有效卡牌`);
+  }
+
+  CATALOG_GROUP_NAMES.filter((name) => !groups.some((group) => group.name === name)).forEach((name) => {
+    warn('CARD_CATALOG_GROUP_MISSING', `工作表「${sheet.name}」缺少「${name}」分组`, { sheet: sheet.name });
+  });
+
+  return groups;
+}
+
 /* --------------------------------- 成员检索索引 -------------------------------- */
 
 /** 完整 ID 只在构建内存中短暂存在，绝不写入任何输出文件。 */
@@ -1341,6 +1393,7 @@ async function main() {
   const rewardGroups = buildRewards(requireSheet(workbook, '活跃奖励'));
   const leaders = buildLeaders(requireSheet(workbook, '副组长'));
   const cards = buildCards(requireSheet(workbook, '道具卡升级'));
+  const cardCatalog = buildCardCatalog(requireSheet(workbook, '道具卡大全'));
   const wheel = buildWheel(requireSheet(workbook, '大转盘概率'));
 
   if (weekly.length === 0) warn('WEEKLY_EMPTY', '周排名没有任何数据行');
@@ -1361,6 +1414,7 @@ async function main() {
         leadersHistory: leaders.history.length,
         cardKinds: cards.length,
         cardLevels: cards.reduce((sum, kind) => sum + kind.levels.length, 0),
+        cardCatalogCards: cardCatalog.reduce((sum, group) => sum + group.cards.length, 0),
         wheelItems: wheel.items.length,
       },
       warnings,
@@ -1370,6 +1424,7 @@ async function main() {
     rewardGroups,
     leaders,
     cards,
+    cardCatalog,
     wheel,
   };
 
@@ -1419,6 +1474,9 @@ async function main() {
     `  副组长 ${leaders.current.length} 人在任 / 共 ${leaders.history.length} 条任职记录`,
   );
   console.log(`  道具卡 ${cards.length} 个卡种 / 共 ${output.meta.counts.cardLevels} 级`);
+  console.log(
+    `  道具卡大全 ${cardCatalog.length} 组 / ${output.meta.counts.cardCatalogCards} 张（${cardCatalog.map((group) => `${group.name} ${group.cards.length}`).join(' · ')}）`,
+  );
   console.log(
     `  成员索引 ${memberIndex.members.length} 人 → ${path.relative(ROOT, MEMBER_OUT_FILE)}`,
   );

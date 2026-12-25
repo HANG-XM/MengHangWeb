@@ -1,5 +1,6 @@
 import generated from '../data/clan.generated.json';
 import type {
+  CardCatalogGroup,
   CardKind,
   ClanData,
   LeaderRecord,
@@ -17,6 +18,7 @@ export const latestMonthly: MonthlyRecord | null = clan.monthly[0] ?? null;
 export const latestRewardGroup: RewardGroup | null = clan.rewardGroups[0] ?? null;
 export const currentLeaders: LeaderRecord[] = clan.leaders.current;
 export const cardKinds: CardKind[] = clan.cards;
+export const cardCatalog: CardCatalogGroup[] = clan.cardCatalog;
 
 const numberFormatter = new Intl.NumberFormat('zh-CN');
 

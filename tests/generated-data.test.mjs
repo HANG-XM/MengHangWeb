@@ -86,6 +86,38 @@ test('周排名：最新一期必须来自有效结束日期', () => {
   assert.ok(data.weekly[0].endDate, '最新一期缺结束日期');
 });
 
+test('道具卡大全：三组、10 / 25 / 15、共 50 张', () => {
+  assert.ok(Array.isArray(data.cardCatalog), 'cardCatalog 不是数组');
+  assert.deepEqual(
+    data.cardCatalog.map((group) => group.name),
+    ['白卡', '蓝卡', '紫卡'],
+  );
+  assert.deepEqual(
+    data.cardCatalog.map((group) => group.cards.length),
+    [10, 25, 15],
+  );
+  assert.equal(
+    data.cardCatalog.reduce((sum, group) => sum + group.cards.length, 0),
+    50,
+  );
+  assert.equal(data.meta.counts.cardCatalogCards, 50);
+});
+
+test('道具卡大全：无空项、无表头混入、无重复', () => {
+  const seen = new Set();
+  for (const group of data.cardCatalog) {
+    assert.ok(group.cards.length > 0, `${group.name} 分组为空`);
+    for (const card of group.cards) {
+      assert.equal(typeof card, 'string');
+      assert.ok(card.trim().length > 0, `${group.name} 存在空卡牌名称`);
+      assert.equal(card, card.trim(), `${group.name} 存在首尾空白：${card}`);
+      assert.ok(!['白卡', '蓝卡', '紫卡'].includes(card), `${group.name} 混入表头文字：${card}`);
+      assert.ok(!seen.has(card), `卡牌重复：${card}`);
+      seen.add(card);
+    }
+  }
+});
+
 test('卡牌总计与等级范围仍由数据驱动', () => {
   for (const kind of data.cards) {
     assert.match(kind.countedLevelRange ?? '', /^\d+–\d+$/);
