@@ -8,11 +8,12 @@
  * @param {{ levels: { level: number | null, universalShards: number | null, coins: number | null }[] }} kind
  * @param {number} currentLevel
  * @param {number} targetLevel
- * @returns {{ totalUniversalShards: number, totalCoins: number, steps: number, includedLevels: number[], hasMissingCost: boolean, missingUniversalShards: boolean, missingCoins: boolean } | null}
+ * @returns {{ totalUniversalShards: number, totalCoins: number, steps: number, includedLevels: number[], missingLevels: number[], hasMissingCost: boolean, missingUniversalShards: boolean, missingCoins: boolean } | null}
  */
 export function sumUpgradeCost(kind, currentLevel, targetLevel) {
   if (!kind || !Array.isArray(kind.levels)) return null;
   if (!Number.isInteger(currentLevel) || !Number.isInteger(targetLevel)) return null;
+  if (currentLevel < 1) return null;
   if (targetLevel <= currentLevel) return null;
 
   const levels = kind.levels.filter((item) => typeof item.level === 'number' && Number.isFinite(item.level));
@@ -20,6 +21,13 @@ export function sumUpgradeCost(kind, currentLevel, targetLevel) {
 
   const maxLevel = Math.max(...levels.map((item) => item.level));
   if (targetLevel > maxLevel) return null;
+
+  // 期望覆盖 currentLevel + 1 … targetLevel 的每一级；中间断档不能静默跳过
+  const available = new Set(levels.map((item) => item.level));
+  const missingLevels = [];
+  for (let level = currentLevel + 1; level <= targetLevel; level += 1) {
+    if (!available.has(level)) missingLevels.push(level);
+  }
 
   const included = levels
     .filter((item) => item.level > currentLevel && item.level <= targetLevel)
@@ -50,7 +58,8 @@ export function sumUpgradeCost(kind, currentLevel, targetLevel) {
     totalCoins,
     steps: included.length,
     includedLevels: included.map((item) => item.level),
-    hasMissingCost: missingUniversalShards || missingCoins,
+    missingLevels,
+    hasMissingCost: missingUniversalShards || missingCoins || missingLevels.length > 0,
     missingUniversalShards,
     missingCoins,
   };

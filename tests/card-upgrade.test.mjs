@@ -67,6 +67,51 @@ test('非法区间返回 null', () => {
   assert.equal(sumUpgradeCost(kindOf('kind-2'), 1, 4.5), null);
   assert.equal(sumUpgradeCost(null, 1, 2), null);
   assert.equal(sumUpgradeCost({ levels: [] }, 1, 2), null);
+  // 当前等级不能低于 1 级
+  assert.equal(sumUpgradeCost(kindOf('kind-2'), 0, 2), null);
+  assert.equal(sumUpgradeCost(kindOf('kind-2'), -1, 2), null);
+});
+
+test('中间等级缺失时标记 missingLevels，不用断档掩盖合计', () => {
+  const kind = {
+    levels: [
+      { level: 1, universalShards: null, coins: null },
+      { level: 2, universalShards: 100, coins: 200 },
+      { level: 4, universalShards: 400, coins: 800 },
+    ],
+  };
+  const result = sumUpgradeCost(kind, 1, 4);
+  assert.ok(result);
+  assert.deepEqual(result.missingLevels, [3]);
+  assert.equal(result.hasMissingCost, true);
+  assert.deepEqual(result.includedLevels, [2, 4]);
+  // 已有等级仍可计算，且不出现 NaN
+  assert.equal(result.totalUniversalShards, 500);
+  assert.equal(result.totalCoins, 1000);
+  assert.ok(Number.isFinite(result.totalUniversalShards));
+  assert.ok(Number.isFinite(result.totalCoins));
+});
+
+test('等级完整时 missingLevels 为空', () => {
+  const kind = {
+    levels: [
+      { level: 1, universalShards: null, coins: null },
+      { level: 2, universalShards: 80, coins: 300 },
+      { level: 3, universalShards: 160, coins: 600 },
+      { level: 4, universalShards: 640, coins: 2000 },
+    ],
+  };
+  const result = sumUpgradeCost(kind, 2, 4);
+  assert.ok(result);
+  assert.deepEqual(result.missingLevels, []);
+  assert.equal(result.hasMissingCost, false);
+
+  for (const kindOfData of data.cards) {
+    const maxLevel = Math.max(...kindOfData.levels.map((level) => level.level));
+    const full = sumUpgradeCost(kindOfData, 1, maxLevel);
+    assert.ok(full);
+    assert.deepEqual(full.missingLevels, [], `${kindOfData.name} 存在缺失等级`);
+  }
 });
 
 test('缺失数值不产生 NaN，只标记待核对', () => {

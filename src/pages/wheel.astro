@@ -407,9 +407,8 @@ const hitText = wheel.luckyCoinHitPercent.toFixed(2);
       await wait(duration + 100);
     }
 
-    /** 按当前卡池结算一次抽奖，随机波动/重置卡池 phase */
-    function settleDraw(index: number): { name: string; points: number | null } {
-      const poolAtDraw = currentPool();
+    /** 结算一次抽奖：金额按该抽开始时固定的卡池值计算，结算后随机波动/重置卡池 phase */
+    function settleDraw(index: number, poolAtDraw: number): { name: string; points: number | null } {
       const name = items[index].name;
       const entry = { name, points: prizePoints(name, poolAtDraw) };
       phase = name.startsWith('100%')
@@ -435,22 +434,32 @@ const hitText = wheel.luckyCoinHitPercent.toFixed(2);
       renderWallet();
       setStatus(total === 1 ? '抽取中…' : `十连进行中：0 / ${total}`);
 
-      for (let i = 1; i <= total; i += 1) {
-        const index = weightedPick(items, secureRandom());
-        if (!cancelRequested) {
-          await spin(index, total === 1 ? 2500 : 850);
+      try {
+        for (let i = 1; i <= total; i += 1) {
+          const index = weightedPick(items, secureRandom());
+          // 进入动画前先固定当抽卡池值：金额口径与用户此刻看到的卡池一致
+          const poolAtDraw = currentPool();
+          if (poolNode) poolNode.textContent = formatPoints(poolAtDraw);
+          if (!cancelRequested) {
+            await spin(index, total === 1 ? 2500 : 850);
+          }
+          const entry = settleDraw(index, poolAtDraw);
+          pushRecord(entry);
+          setStatus(entryText(i, total, entry));
+          if (!cancelRequested && i < total) await wait(160);
         }
-        const entry = settleDraw(index);
-        pushRecord(entry);
-        setStatus(entryText(i, total, entry));
-        if (!cancelRequested && i < total) await wait(160);
+        setStatus(total === 1 ? '单抽完成' : `十连完成，共 ${total} 条记录已写入`);
+      } finally {
+        running = false;
+        cancelRequested = false;
+        if (pendingTimer !== null) {
+          window.clearTimeout(pendingTimer);
+          pendingTimer = null;
+        }
+        pendingResolve = null;
+        if (skipButton) skipButton.hidden = true;
+        renderWallet();
       }
-
-      running = false;
-      cancelRequested = false;
-      if (skipButton) skipButton.hidden = true;
-      setStatus(total === 1 ? '单抽完成' : `十连完成，共 ${total} 条记录已写入`);
-      renderWallet();
     }
 
     function requestSkip() {

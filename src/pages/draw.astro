@@ -1,0 +1,495 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+
+<BaseLayout
+  title="自定义抽奖"
+  description="梦杭家族自定义抽奖：粘贴参与名单，按中奖人数不放回抽取，以签条滚动逐个揭晓中奖顺序。名单只在本页解析，不保存、不上传。"
+>
+  <header class="page-head">
+    <div class="page">
+      <h1 class="page-title">自定义抽奖</h1>
+      <p class="page-meta">
+        <span>名单仅在本页解析</span>
+        <span>不放回抽取</span>
+      </p>
+    </div>
+  </header>
+
+  <div class="page draw-page">
+    <div class="draw-grid">
+      <section class="draw-panel" aria-labelledby="setup-title">
+        <div class="sec-head">
+          <span class="sec-index">01</span>
+          <h2 class="sec-title" id="setup-title">抽奖设置</h2>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="draw-names">参与名单</label>
+          <textarea
+            id="draw-names"
+            class="names-input"
+            rows="8"
+            placeholder="每行一个昵称，也可用逗号分隔"
+            spellcheck="false"
+            autocomplete="off"></textarea>
+          <p class="names-meta mono" data-names-meta aria-live="polite">共 0 人</p>
+        </div>
+
+        <div class="field field-count">
+          <label class="field-label" for="draw-count">中奖人数</label>
+          <select id="draw-count" class="count-select mono">
+            <option value="1">1 人</option>
+          </select>
+        </div>
+
+        <button class="btn btn-primary start-btn" type="button" data-start disabled>开始抽奖</button>
+      </section>
+
+      <section class="draw-panel" aria-labelledby="stage-title">
+        <div class="sec-head">
+          <span class="sec-index">02</span>
+          <h2 class="sec-title" id="stage-title">抽签舞台</h2>
+        </div>
+
+        <div class="reel" data-reel aria-hidden="true">
+          <div class="reel-window">
+            <div class="reel-track" data-track>
+              {Array.from({ length: 5 }, () => '等待名单').map((text) => (
+                <div class="reel-row">{text}</div>
+              ))}
+            </div>
+            <span class="reel-line" aria-hidden="true"></span>
+          </div>
+        </div>
+
+        <p class="draw-status" data-status aria-live="polite">尚未抽奖</p>
+
+        <h3 class="winners-title">中奖名单</h3>
+        <ol class="winner-list" data-winners>
+          <li class="winner-empty">暂无结果</li>
+        </ol>
+      </section>
+    </div>
+  </div>
+</BaseLayout>
+
+<script>
+  import {
+    buildReelSequence,
+    drawUniqueWinners,
+    parseNicknames,
+    splitNicknames,
+  } from '../lib/custom-draw.mjs';
+
+  const ROW_HEIGHT = 48;
+  const VISIBLE_ROWS = 5;
+  const CENTER_INDEX = Math.floor(VISIBLE_ROWS / 2);
+  const SPIN_MS = 2200;
+  const REVEAL_GAP = 110;
+  const REEL_LENGTH = 34;
+
+  const namesInput = document.getElementById('draw-names') as HTMLTextAreaElement | null;
+  const countSelect = document.getElementById('draw-count') as HTMLSelectElement | null;
+  const startButton = document.querySelector<HTMLButtonElement>('[data-start]');
+  const metaNode = document.querySelector<HTMLElement>('[data-names-meta]');
+  const statusNode = document.querySelector<HTMLElement>('[data-status]');
+  const track = document.querySelector<HTMLElement>('[data-track]');
+  const winnersNode = document.querySelector<HTMLElement>('[data-winners]');
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  let participants: string[] = [];
+  let running = false;
+
+  const wait = (ms: number) =>
+    new Promise<void>((resolve) => {
+      window.setTimeout(resolve, ms);
+    });
+
+  function setStatus(text: string) {
+    if (statusNode) statusNode.textContent = text;
+  }
+
+  function emptyWinners() {
+    if (!winnersNode) return;
+    const li = document.createElement('li');
+    li.className = 'winner-empty';
+    li.textContent = '暂无结果';
+    winnersNode.replaceChildren(li);
+  }
+
+  function idleTrack() {
+    if (!track) return;
+    track.style.transition = 'none';
+    track.style.transform = 'translateY(0)';
+    track.replaceChildren(
+      ...Array.from({ length: VISIBLE_ROWS }, () => {
+        const row = document.createElement('div');
+        row.className = 'reel-row';
+        row.textContent = '等待名单';
+        return row;
+      }),
+    );
+  }
+
+  function renderTrack(names: string[]) {
+    if (!track) return;
+    track.replaceChildren(
+      ...names.map((name) => {
+        const row = document.createElement('div');
+        row.className = 'reel-row';
+        row.textContent = name;
+        return row;
+      }),
+    );
+  }
+
+  function resetIdle() {
+    emptyWinners();
+    idleTrack();
+    setStatus(participants.length === 0 ? '请先输入参与名单' : '尚未抽奖');
+  }
+
+  function refreshParticipants() {
+    const raw = splitNicknames(namesInput?.value ?? '');
+    participants = parseNicknames(namesInput?.value ?? '');
+    const removed = raw.length - participants.length;
+
+    if (metaNode) {
+      metaNode.textContent =
+        removed > 0 ? `共 ${participants.length} 人 · 已去重 ${removed} 个` : `共 ${participants.length} 人`;
+    }
+
+    if (countSelect) {
+      const previous = Number(countSelect.value || 1);
+      const max = participants.length;
+      if (max === 0) {
+        const placeholder = document.createElement('option');
+        placeholder.value = '0';
+        placeholder.textContent = '—';
+        countSelect.replaceChildren(placeholder);
+        countSelect.disabled = true;
+      } else {
+        countSelect.replaceChildren(
+          ...Array.from({ length: max }, (_, index) => {
+            const option = document.createElement('option');
+            option.value = String(index + 1);
+            option.textContent = `${index + 1} 人`;
+            return option;
+          }),
+        );
+        const next = Math.min(Math.max(Number.isInteger(previous) ? previous : 1, 1), max);
+        countSelect.value = String(next);
+        countSelect.disabled = running;
+      }
+    }
+
+    if (startButton) startButton.disabled = running || participants.length === 0;
+  }
+
+  function setLocked(locked: boolean) {
+    if (namesInput) namesInput.disabled = locked;
+    if (countSelect) countSelect.disabled = locked || participants.length === 0;
+    if (startButton) startButton.disabled = locked || participants.length === 0;
+  }
+
+  /** 滚动到底时首位中奖者落在中间指示位 */
+  async function spinReel(sequence: string[], filler: string[], winnerIndex: number) {
+    if (!track) return;
+    // 中奖者之后补两行名单，避免窗口下半部分出现空行
+    renderTrack([...sequence, ...filler]);
+    track.style.transition = 'none';
+    track.style.transform = 'translateY(0)';
+    void track.offsetHeight;
+
+    const target = -((winnerIndex - CENTER_INDEX) * ROW_HEIGHT);
+    if (!reducedMotion) {
+      track.style.transition = `transform ${SPIN_MS}ms cubic-bezier(0.1, 0.82, 0.12, 1)`;
+      track.style.transform = `translateY(${target}px)`;
+      await wait(SPIN_MS);
+    } else {
+      track.style.transform = `translateY(${target}px)`;
+    }
+  }
+
+  async function revealWinners(winners: string[]) {
+    if (!winnersNode) return;
+    winnersNode.replaceChildren();
+    for (let index = 0; index < winners.length; index += 1) {
+      const card = document.createElement('li');
+      card.className = 'winner-card';
+
+      const order = document.createElement('span');
+      order.className = 'winner-index mono';
+      order.textContent = String(index + 1).padStart(2, '0');
+
+      const name = document.createElement('span');
+      name.className = 'winner-name';
+      name.textContent = winners[index];
+
+      card.append(order, name);
+      winnersNode.append(card);
+
+      if (!reducedMotion && index < winners.length - 1) await wait(REVEAL_GAP);
+    }
+  }
+
+  async function startDraw() {
+    if (running) return;
+    const names = parseNicknames(namesInput?.value ?? '');
+    const count = Number(countSelect?.value ?? 0);
+    const winners = drawUniqueWinners(names, count);
+    if (!winners) {
+      setStatus(names.length === 0 ? '请先输入参与名单' : '中奖人数需在 1 到参与人数之间');
+      return;
+    }
+
+    running = true;
+    setLocked(true);
+    if (winnersNode) winnersNode.replaceChildren();
+    setStatus('抽签中…');
+
+    try {
+      const sequence = buildReelSequence(names, winners[0], REEL_LENGTH);
+      const filler = names.filter((name) => name !== winners[0]).slice(0, 2);
+      await spinReel(sequence, filler.length > 0 ? filler : [winners[0], winners[0]], sequence.length - 1);
+      await revealWinners(winners);
+      setStatus(`已抽取 ${winners.length} 位`);
+    } finally {
+      running = false;
+      setLocked(false);
+    }
+  }
+
+  namesInput?.addEventListener('input', () => {
+    refreshParticipants();
+    resetIdle();
+  });
+
+  countSelect?.addEventListener('change', () => {
+    resetIdle();
+  });
+
+  startButton?.addEventListener('click', () => {
+    void startDraw();
+  });
+
+  refreshParticipants();
+  resetIdle();
+</script>
+
+<style>
+  .draw-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    gap: clamp(22px, 3vw, 40px);
+    align-items: start;
+  }
+
+  .draw-panel {
+    min-width: 0;
+  }
+
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 16px;
+  }
+
+  .field-label {
+    font-size: 0.7rem;
+    letter-spacing: 0.06em;
+    color: var(--text-dim);
+  }
+
+  .names-input {
+    width: 100%;
+    min-height: 200px;
+    padding: 12px 14px;
+    border: 1px solid var(--border-strong);
+    border-radius: 0;
+    background: var(--surface);
+    color: var(--text);
+    font-family: var(--font-sans);
+    font-size: 0.88rem;
+    line-height: 1.9;
+    resize: vertical;
+  }
+
+  .names-input::placeholder {
+    color: var(--text-faint);
+  }
+
+  .names-meta {
+    font-size: 0.7rem;
+    letter-spacing: 0.04em;
+    color: var(--text-faint);
+  }
+
+  .field-count {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 14px;
+  }
+
+  .count-select {
+    height: 40px;
+    min-width: 140px;
+    padding: 0 10px;
+    border: 1px solid var(--border-strong);
+    border-radius: 0;
+    background: var(--surface);
+    color: var(--text);
+    font-size: 0.86rem;
+  }
+
+  .start-btn {
+    width: 100%;
+    min-height: 46px;
+    margin-top: 18px;
+    letter-spacing: 0.14em;
+  }
+
+  .start-btn:disabled,
+  .count-select:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .reel {
+    margin-top: 16px;
+  }
+
+  .reel-window {
+    position: relative;
+    height: calc(5 * 48px);
+    overflow: hidden;
+    border-block: 1px solid var(--border-strong);
+    background: var(--surface);
+    -webkit-mask-image: linear-gradient(
+      to bottom,
+      transparent 0,
+      #000 16%,
+      #000 84%,
+      transparent 100%
+    );
+    mask-image: linear-gradient(to bottom, transparent 0, #000 16%, #000 84%, transparent 100%);
+  }
+
+  .reel-track {
+    will-change: transform;
+  }
+
+  .reel-row {
+    height: 48px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 16px;
+    font-family: var(--font-serif);
+    font-size: 1rem;
+    letter-spacing: 0.08em;
+    color: var(--text-dim);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .reel-line {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: calc(2 * 48px);
+    height: 48px;
+    border-block: 1px solid var(--gold);
+    pointer-events: none;
+  }
+
+  .draw-status {
+    margin-top: 12px;
+    font-size: 0.74rem;
+    letter-spacing: 0.04em;
+    color: var(--text-dim);
+  }
+
+  .winners-title {
+    margin-top: 24px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+    font-family: var(--font-serif);
+    font-size: 1rem;
+    letter-spacing: 0.18em;
+    color: var(--text);
+  }
+
+  .winner-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .winner-empty {
+    padding: 14px 0;
+    font-size: 0.74rem;
+    color: var(--text-faint);
+  }
+
+  .winner-card {
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--border-soft);
+    animation: flip-up 0.36s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+
+  .winner-index {
+    min-width: 2ch;
+    font-size: 0.72rem;
+    letter-spacing: 0.08em;
+    color: var(--gold-text);
+  }
+
+  .winner-name {
+    font-family: var(--font-serif);
+    font-size: 1.06rem;
+    line-height: 1.5;
+    letter-spacing: 0.06em;
+    color: var(--text);
+    overflow-wrap: anywhere;
+  }
+
+  @keyframes flip-up {
+    from {
+      opacity: 0;
+      transform: translateY(10px) rotateX(-55deg);
+    }
+
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  @media (max-width: 900px) {
+    .draw-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .names-input {
+      min-height: 160px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .winner-card {
+      animation: none;
+    }
+
+    .reel-track {
+      transition: none !important;
+    }
+  }
+</style>

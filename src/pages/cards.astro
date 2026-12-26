@@ -107,7 +107,7 @@ const catalogTotal = cardCatalog.reduce((sum, group) => sum + group.cards.length
       <h2 class="sec-title" id="calc-title">升级计算工具</h2>
     </div>
 
-    <div class="calc-tool" aria-labelledby="calc-title">
+    <section class="calc-tool" aria-labelledby="calc-title">
       <div class="calc-controls">
         <label class="calc-field">
           <span class="tot-label">卡种</span>
@@ -158,7 +158,7 @@ const catalogTotal = cardCatalog.reduce((sum, group) => sum + group.cards.length
           <span class="tot-label">需要万能碎片</span>
           <span class="calc-value mono" data-out="shards">
             {defaultCost
-              ? defaultCost.missingUniversalShards
+              ? defaultCost.missingUniversalShards || defaultCost.missingLevels.length > 0
                 ? '待核对'
                 : num(defaultCost.totalUniversalShards)
               : '—'}
@@ -168,7 +168,7 @@ const catalogTotal = cardCatalog.reduce((sum, group) => sum + group.cards.length
           <span class="tot-label">需要白金币</span>
           <span class="calc-value mono" data-out="coins">
             {defaultCost
-              ? defaultCost.missingCoins
+              ? defaultCost.missingCoins || defaultCost.missingLevels.length > 0
                 ? '待核对'
                 : num(defaultCost.totalCoins)
               : '—'}
@@ -176,7 +176,7 @@ const catalogTotal = cardCatalog.reduce((sum, group) => sum + group.cards.length
         </div>
       </div>
       <p class="calc-range" data-range>{defaultRange}</p>
-    </div>
+    </section>
 
     <div class="sec-head section-head">
       <span class="sec-index">02</span>
@@ -325,12 +325,16 @@ const catalogTotal = cardCatalog.reduce((sum, group) => sum + group.cards.length
     }
 
     if (shardsOut) {
-      shardsOut.textContent = cost.missingUniversalShards
-        ? '待核对'
-        : formatter.format(cost.totalUniversalShards);
+      shardsOut.textContent =
+        cost.missingUniversalShards || cost.missingLevels.length > 0
+          ? '待核对'
+          : formatter.format(cost.totalUniversalShards);
     }
     if (coinsOut) {
-      coinsOut.textContent = cost.missingCoins ? '待核对' : formatter.format(cost.totalCoins);
+      coinsOut.textContent =
+        cost.missingCoins || cost.missingLevels.length > 0
+          ? '待核对'
+          : formatter.format(cost.totalCoins);
     }
     if (rangeOut) {
       const first = cost.includedLevels[0];

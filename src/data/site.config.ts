@@ -22,6 +22,7 @@ export const navItems: NavItem[] = [
   { href: '/rankings', label: '排名' },
   { href: '/search', label: '成员检索' },
   { href: '/wheel', label: '大转盘' },
+  { href: '/draw', label: '自定义抽奖' },
   { href: '/rewards', label: '活跃奖励' },
   { href: '/leaders', label: '副组长' },
   { href: '/cards', label: '卡牌升级' },

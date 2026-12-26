@@ -55,9 +55,19 @@ npm run dev
 
 - 升级计算工具：选择卡种、当前等级、目标等级后即时计算所需万能碎片与白金币，目标等级选项始终高于当前等级；
 - 计算口径：只累计「当前等级之后、目标等级之前（含目标）」的等级行，当前等级自身的消耗不计入；从 1 级起算即 2～目标等级，1 级「新卡直购」没有数字消耗，不参与计算；
-- 计算只输出万能碎片与白金币两项，不给本体碎片方案；等级行数值缺失时该级不计入并标记待核对，不产生 `NaN`；
+- 计算只输出万能碎片与白金币两项，不给本体碎片方案；等级行数值缺失或中间等级断档时标记待核对，不把不完整合计当作确定值，也不产生 `NaN`；
 - 逻辑放在 `src/lib/card-upgrade.mjs`（`sumUpgradeCost`），页面内联数据与客户端脚本共用同一实现；
 - 道具卡大全只做展示，不参与计算。
+
+## 自定义抽奖
+
+`/draw` 页把参与名单做成“签条机”抽签：
+
+- 名单解析：换行、`,`、`，`、`;`、`；`、`、` 都作为分隔符，逐项 `trim`、丢弃空项、按首次出现顺序去重；昵称内部空格、符号、Emoji 与生僻字原样保留；有重复项时页面显示“已去重 X 个”；
+- 抽取规则：Fisher–Yates 洗牌，一次抽出 N 位不重复中奖者，顺序即中奖顺序；人数非法（非整数、≤ 0、超过参与人数）时不执行；
+- 动画：垂直签条滚动约 2.2 秒，最后一行固定为首位中奖者并停在金色中心指示位，随后中奖卡以约 110ms 间隔逐个翻牌；`prefers-reduced-motion: reduce` 时跳过滚动与翻牌，直接给出结果；
+- 名单与结果只存在于当前页面内存：不写 `localStorage` / `sessionStorage` / URL，不打印控制台，也不发起任何网络请求，刷新即清空；
+- 逻辑放在 `src/lib/custom-draw.mjs`（`parseNicknames` / `drawUniqueWinners` / `buildReelSequence`），页面与测试共用同一实现。
 
 ## 脚本
 
@@ -103,7 +113,8 @@ tests/contrast.test.mjs      主题对比度校验（WCAG AA）
 tests/inline-json.test.mjs   内联 JSON 转义校验
 tests/wheel.test.mjs         大转盘纯逻辑（卡池、权重、钱包、计算器）
 tests/wheel-data.test.mjs    大转盘概率解析与生成数据校验
-tests/card-upgrade.test.mjs  卡牌升级计算纯逻辑（区间口径、非法区间、缺失数值）
+tests/card-upgrade.test.mjs  卡牌升级计算纯逻辑（区间口径、非法区间、缺失数值与缺失等级）
+tests/custom-draw.test.mjs   自定义抽奖纯逻辑（名单解析、不放回抽取、签条序列）
 .github/workflows/static.yml GitHub Pages 构建与发布
 src/data/site.config.ts      站点配置（站名、描述、siteUrl）
 src/data/clan.generated.json 构建产物，需提交给 CI 使用
@@ -111,12 +122,14 @@ src/data/member-index.generated.json 成员检索索引（仅 idKey + idMasked�
 src/lib/                     类型、数据读取辅助、等级范围计算、withBase、内联 JSON 转义
 src/components/              左栏导航、页脚、主题切换、趋势图
 src/layouts/BaseLayout.astro 语义化骨架、主题首绘脚本、SEO
-src/pages/                   首页 / rankings / rewards / leaders / cards / search / 404
+src/pages/                   首页 / rankings / rewards / leaders / cards / wheel / draw / search / 404
 src/pages/search.astro       成员检索页（表单 + WebCrypto 校验 + 档案时间线）
-src/pages/wheel.astro        大转盘页（SVG 转盘、点券钱包、幸运币计算器、概率表）
 src/pages/cards.astro        道具卡页（升级计算工具、道具卡大全、逐级明细）
+src/pages/wheel.astro        大转盘页（SVG 转盘、点券钱包、幸运币计算器、概率表）
+src/pages/draw.astro         自定义抽奖页（名单解析、签条滚动、逐个翻牌）
 src/lib/wheel.mjs            大转盘纯逻辑（卡池、权重抽取、钱包、计算器）
 src/lib/card-upgrade.mjs     卡牌升级纯逻辑（sumUpgradeCost，页面与测试共用）
+src/lib/custom-draw.mjs      自定义抽奖纯逻辑（名单解析、Fisher–Yates 抽取、滚动序列）
 src/styles/global.css        设计 token（深色 + 浅色）与通用样式
 public/                      favicon 与 robots.txt（robots 随产物发布到子路径）
 ```
