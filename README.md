@@ -65,15 +65,15 @@ npm run dev
 
 - 名单解析：换行、`,`、`，`、`;`、`；`、`、` 都作为分隔符，逐项 `trim`、丢弃空项、按首次出现顺序去重；昵称内部空格、符号、Emoji 与生僻字原样保留；有重复项时页面显示“已去重 X 个”；
 - 抽取规则：Fisher–Yates 洗牌，一次抽出 N 位不重复中奖者，顺序即中奖顺序；人数非法（非整数、≤ 0、超过参与人数）时不执行；
-- 动画：垂直签条滚动约 2.2 秒，最后一行固定为首位中奖者并停在金色中心指示位，随后中奖卡以约 110ms 间隔逐个翻牌；`prefers-reduced-motion: reduce` 时跳过滚动与翻牌，直接给出结果；
+- 动画：按中奖顺序逐位抽签——每位一次独立签条滚动（单人约 2.2 秒，多人每位约 1.1 秒），落定后只追加这一位的中奖卡，再间隔约 180ms 抽下一位；动画期间提供「跳过动画」，点击后立即补齐当前与剩余中奖卡（数量恒等于中奖人数，不重复不重抽）；`prefers-reduced-motion: reduce` 时不播滚动、直接给出全部结果；
 - 名单与结果只存在于当前页面内存：不写 `localStorage` / `sessionStorage` / URL，不打印控制台，也不发起任何网络请求，刷新即清空；
 - 逻辑放在 `src/lib/custom-draw.mjs`（`parseNicknames` / `drawUniqueWinners` / `buildReelSequence`），页面与测试共用同一实现。
 
 ### 抽奖过程视频
 
-- 页面的「下载抽奖过程视频」按钮用最近一次抽奖结果重放生成 1280×720 / 30fps / 无声的本地视频，流程为 Canvas 2D 逐帧绘制 → `canvas.captureStream(30)` → `MediaRecorder` → 临时 `<a download>`；
-- 格式按 `MediaRecorder.isTypeSupported()` 依次尝试 `video/mp4;codecs=avc1.42E01E` → `video/mp4` → `video/webm;codecs=vp9` → `video/webm;codecs=vp8` → `video/webm`，文件名 `mengHang-draw-YYYYMMDD-HHmmss.mp4` / `.webm`；
-- 浏览器不支持 `captureStream` / `MediaRecorder` / 任一格式时提示「当前浏览器不支持视频导出，请使用 Chrome / Edge」，不抛未捕获异常；生成中按钮显示「视频生成中…」，结束（成功或失败）后恢复，不会锁死；
+- 页面的「下载抽奖过程视频」按钮用最近一次抽奖结果逐位重放生成 1280×720 / 30fps / 无声的本地视频：片头 0.8s → 每位 1.0s（700ms 签条滚动 + 300ms 揭晓，已揭晓者累积显示）→ 片尾停留 1.2s，总时长 `2.0s + 1.0s × 中奖人数`；流程为 Canvas 2D 逐帧绘制 → `canvas.captureStream(30)` → `MediaRecorder` → 临时 `<a download>`；
+- 格式按优先级先查 `MediaRecorder.isTypeSupported()`，再实际 `new MediaRecorder()` 逐一尝试 `video/mp4;codecs=avc1.42E01E` → `video/mp4` → `video/webm;codecs=vp9` → `video/webm;codecs=vp8` → `video/webm`，构造失败自动回退到下一个候选，全部失败才提示不支持；文件名 `mengHang-draw-YYYYMMDD-HHmmss.mp4` / `.webm` 与实际成功容器一致；
+- 浏览器不支持 `captureStream` / `MediaRecorder` / 任一格式时提示「当前浏览器不支持视频导出，请使用 Chrome / Edge」，不抛未捕获异常；生成期间名单、人数、开始抽奖与下载按钮全部禁用并显示「视频生成中…」，结束（成功或失败）后在 `finally` 恢复；
 - 视频全在浏览器本地生成并下载，不上传、不写服务器、不请求屏幕共享权限；绘制与时长逻辑在 `src/lib/draw-video.mjs`。
 
 ## 大转盘

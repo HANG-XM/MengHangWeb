@@ -759,7 +759,8 @@ const hitText = wheel.luckyCoinHitPercent.toFixed(2);
   .record-list {
     margin-top: 8px;
     max-height: 260px;
-    overflow: auto;
+    overflow-x: hidden;
+    overflow-y: auto;
   }
 
   .wheel-col {
@@ -919,9 +920,8 @@ const hitText = wheel.luckyCoinHitPercent.toFixed(2);
   }
 
   .wheel-page .record-item.is-pool-prize {
-    margin-inline: -10px;
     padding-inline: 10px;
-    border-left: 2px solid var(--gold);
+    box-shadow: inset 2px 0 0 var(--gold);
     background: var(--gold-soft);
   }
 

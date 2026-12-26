@@ -4,14 +4,14 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 
 <BaseLayout
   title="自定义抽奖"
-  description="梦杭家族自定义抽奖：粘贴参与名单，按中奖人数不放回抽取，以签条滚动逐个揭晓中奖顺序，可在本地生成抽奖过程视频。名单只在本页解析，不保存、不上传。"
+  description="梦杭家族自定义抽奖：粘贴参与名单，按中奖人数逐位抽签、逐个揭晓，可在本地生成抽奖过程视频。名单只在本页解析，不保存、不上传。"
 >
   <header class="page-head">
     <div class="page">
       <h1 class="page-title">自定义抽奖</h1>
       <p class="page-meta">
         <span>名单仅在本页解析</span>
-        <span>不放回抽取</span>
+        <span>逐位抽签 · 不放回</span>
       </p>
     </div>
   </header>
@@ -44,6 +44,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         </div>
 
         <button class="btn btn-primary start-btn" type="button" data-start disabled>开始抽奖</button>
+        <button class="btn btn-ghost skip-btn" type="button" data-skip hidden>跳过动画</button>
       </section>
 
       <section class="draw-panel" aria-labelledby="stage-title">
@@ -87,18 +88,18 @@ import BaseLayout from '../layouts/BaseLayout.astro';
   import {
     VIDEO_HEIGHT,
     VIDEO_WIDTH,
-    buildVideoSequence,
+    createVideoRecorder,
     drawVideoDurationMs,
     drawVideoFrame,
-    pickVideoMimeType,
     videoFileName,
   } from '../lib/draw-video.mjs';
 
   const ROW_HEIGHT = 48;
   const VISIBLE_ROWS = 5;
   const CENTER_INDEX = Math.floor(VISIBLE_ROWS / 2);
-  const SPIN_MS = 2200;
-  const REVEAL_GAP = 110;
+  const SINGLE_SPIN_MS = 2200;
+  const MULTI_SPIN_MS = 1100;
+  const BETWEEN_WINNERS_MS = 180;
   const REEL_LENGTH = 34;
 
   type LastDraw = { participants: string[]; winners: string[]; drawnAt: number };
@@ -106,6 +107,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
   const namesInput = document.getElementById('draw-names') as HTMLTextAreaElement | null;
   const countSelect = document.getElementById('draw-count') as HTMLSelectElement | null;
   const startButton = document.querySelector<HTMLButtonElement>('[data-start]');
+  const skipButton = document.querySelector<HTMLButtonElement>('[data-skip]');
   const videoButton = document.querySelector<HTMLButtonElement>('[data-video]');
   const metaNode = document.querySelector<HTMLElement>('[data-names-meta]');
   const statusNode = document.querySelector<HTMLElement>('[data-status]');
@@ -117,12 +119,34 @@ import BaseLayout from '../layouts/BaseLayout.astro';
   let participants: string[] = [];
   let running = false;
   let videoBusy = false;
+  let cancelRequested = false;
+  let pendingTimer: number | null = null;
+  let pendingResolve: (() => void) | null = null;
   let lastDraw: LastDraw | null = null;
 
-  const wait = (ms: number) =>
-    new Promise<void>((resolve) => {
-      window.setTimeout(resolve, ms);
+  /** 可被“跳过动画”立即打断的等待；返回 false 表示被跳过 */
+  function wait(ms: number): Promise<boolean> {
+    return new Promise((resolve) => {
+      if (cancelRequested || ms <= 0) {
+        resolve(!cancelRequested);
+        return;
+      }
+      pendingResolve = () => resolve(false);
+      pendingTimer = window.setTimeout(() => {
+        pendingTimer = null;
+        pendingResolve = null;
+        resolve(true);
+      }, ms);
     });
+  }
+
+  function clearPending() {
+    if (pendingTimer !== null) {
+      window.clearTimeout(pendingTimer);
+      pendingTimer = null;
+    }
+    pendingResolve = null;
+  }
 
   function setStatus(text: string) {
     if (statusNode) statusNode.textContent = text;
@@ -132,10 +156,17 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     if (videoStatusNode) videoStatusNode.textContent = text;
   }
 
-  function updateVideoButton() {
-    if (!videoButton) return;
-    videoButton.disabled = videoBusy || lastDraw === null;
-    videoButton.textContent = videoBusy ? '视频生成中…' : '下载抽奖过程视频';
+  /** 所有控件状态集中在这里，避免动画/视频生成期间出现可操作入口 */
+  function syncControls() {
+    const busy = running || videoBusy;
+    if (namesInput) namesInput.disabled = busy;
+    if (countSelect) countSelect.disabled = busy || participants.length === 0;
+    if (startButton) startButton.disabled = busy || participants.length === 0;
+    if (videoButton) {
+      videoButton.disabled = videoBusy || lastDraw === null;
+      videoButton.textContent = videoBusy ? '视频生成中…' : '下载抽奖过程视频';
+    }
+    if (skipButton) skipButton.hidden = !running || cancelRequested || reducedMotion;
   }
 
   function emptyWinners() {
@@ -172,12 +203,30 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     );
   }
 
+  /** 逐位追加一张中奖卡，不重建整份名单 */
+  function appendWinner(index: number, name: string) {
+    if (!winnersNode) return;
+    const card = document.createElement('li');
+    card.className = 'winner-card';
+
+    const order = document.createElement('span');
+    order.className = 'winner-index mono';
+    order.textContent = String(index + 1).padStart(2, '0');
+
+    const nameNode = document.createElement('span');
+    nameNode.className = 'winner-name';
+    nameNode.textContent = name;
+
+    card.append(order, nameNode);
+    winnersNode.append(card);
+  }
+
   function resetIdle() {
     emptyWinners();
     idleTrack();
     lastDraw = null;
     setVideoStatus('');
-    updateVideoButton();
+    syncControls();
     setStatus(participants.length === 0 ? '请先输入参与名单' : '尚未抽奖');
   }
 
@@ -199,7 +248,6 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         placeholder.value = '0';
         placeholder.textContent = '—';
         countSelect.replaceChildren(placeholder);
-        countSelect.disabled = true;
       } else {
         countSelect.replaceChildren(
           ...Array.from({ length: max }, (_, index) => {
@@ -211,62 +259,43 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         );
         const next = Math.min(Math.max(Number.isInteger(previous) ? previous : 1, 1), max);
         countSelect.value = String(next);
-        countSelect.disabled = running;
       }
     }
 
-    if (startButton) startButton.disabled = running || participants.length === 0;
+    syncControls();
   }
 
-  function setLocked(locked: boolean) {
-    if (namesInput) namesInput.disabled = locked;
-    if (countSelect) countSelect.disabled = locked || participants.length === 0;
-    if (startButton) startButton.disabled = locked || participants.length === 0;
-  }
-
-  /** 滚动到底时首位中奖者落在中间指示位 */
-  async function spinReel(sequence: string[], filler: string[], winnerIndex: number) {
-    if (!track) return;
-    // 中奖者之后补两行名单，避免窗口下半部分出现空行
+  /** 播放一位中奖者的签条滚动；返回是否正常播完（false = 被跳过） */
+  async function spinReel(sequence: string[], filler: string[], winnerIndex: number, duration: number) {
+    if (!track) return !cancelRequested;
     renderTrack([...sequence, ...filler]);
     track.style.transition = 'none';
     track.style.transform = 'translateY(0)';
     void track.offsetHeight;
 
     const target = -((winnerIndex - CENTER_INDEX) * ROW_HEIGHT);
-    if (!reducedMotion) {
-      track.style.transition = `transform ${SPIN_MS}ms cubic-bezier(0.1, 0.82, 0.12, 1)`;
+    if (reducedMotion || cancelRequested || duration <= 0) {
       track.style.transform = `translateY(${target}px)`;
-      await wait(SPIN_MS);
-    } else {
-      track.style.transform = `translateY(${target}px)`;
+      return !cancelRequested;
     }
+
+    track.style.transition = `transform ${duration}ms cubic-bezier(0.1, 0.82, 0.12, 1)`;
+    track.style.transform = `translateY(${target}px)`;
+    return wait(duration);
   }
 
-  async function revealWinners(winners: string[]) {
-    if (!winnersNode) return;
-    winnersNode.replaceChildren();
-    for (let index = 0; index < winners.length; index += 1) {
-      const card = document.createElement('li');
-      card.className = 'winner-card';
-
-      const order = document.createElement('span');
-      order.className = 'winner-index mono';
-      order.textContent = String(index + 1).padStart(2, '0');
-
-      const name = document.createElement('span');
-      name.className = 'winner-name';
-      name.textContent = winners[index];
-
-      card.append(order, name);
-      winnersNode.append(card);
-
-      if (!reducedMotion && index < winners.length - 1) await wait(REVEAL_GAP);
-    }
+  function requestSkip() {
+    if (!running || cancelRequested) return;
+    cancelRequested = true;
+    if (track) track.style.transition = 'none';
+    const resolve = pendingResolve;
+    clearPending();
+    if (resolve) resolve();
+    syncControls();
   }
 
   async function startDraw() {
-    if (running) return;
+    if (running || videoBusy) return;
     const names = parseNicknames(namesInput?.value ?? '');
     const count = Number(countSelect?.value ?? 0);
     const winners = drawUniqueWinners(names, count);
@@ -276,40 +305,69 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     }
 
     running = true;
-    setLocked(true);
+    cancelRequested = false;
     lastDraw = null;
     setVideoStatus('');
-    updateVideoButton();
     if (winnersNode) winnersNode.replaceChildren();
-    setStatus('抽签中…');
+    syncControls();
+    setStatus(`抽取第 1 / ${winners.length} 位…`);
 
+    let shown = 0;
     try {
-      const sequence = buildReelSequence(names, winners[0], REEL_LENGTH);
-      const filler = names.filter((name) => name !== winners[0]).slice(0, 2);
-      await spinReel(sequence, filler.length > 0 ? filler : [winners[0], winners[0]], sequence.length - 1);
-      await revealWinners(winners);
-      setStatus(`已抽取 ${winners.length} 位`);
+      if (reducedMotion) {
+        winners.forEach((name, index) => {
+          appendWinner(index, name);
+          shown += 1;
+        });
+        setStatus(`已抽取 ${winners.length} 位`);
+      } else {
+        const spinMs = winners.length === 1 ? SINGLE_SPIN_MS : MULTI_SPIN_MS;
+        for (let index = 0; index < winners.length; index += 1) {
+          setStatus(`抽取第 ${index + 1} / ${winners.length} 位…`);
+          const sequence = buildReelSequence(names, winners[index], REEL_LENGTH);
+          const filler = names.filter((name) => name !== winners[index]).slice(0, 2);
+          const completed = await spinReel(
+            sequence,
+            filler.length > 0 ? filler : [winners[index], winners[index]],
+            sequence.length - 1,
+            spinMs,
+          );
+          appendWinner(index, winners[index]);
+          shown += 1;
+          setStatus(`第 ${index + 1} / ${winners.length} 位：${winners[index]}`);
+          if (!completed || cancelRequested) break;
+          if (index < winners.length - 1) {
+            const finished = await wait(BETWEEN_WINNERS_MS);
+            if (!finished) break;
+          }
+        }
+
+        if (cancelRequested) {
+          for (let index = shown; index < winners.length; index += 1) {
+            appendWinner(index, winners[index]);
+          }
+          setStatus(`已跳过动画，抽取 ${winners.length} 位`);
+        } else {
+          setStatus(`已抽取 ${winners.length} 位`);
+        }
+      }
+
       lastDraw = { participants: names.slice(), winners: winners.slice(), drawnAt: Date.now() };
     } finally {
+      clearPending();
       running = false;
-      setLocked(false);
-      updateVideoButton();
+      cancelRequested = false;
+      syncControls();
     }
   }
 
-  /** 用最近一次结果重放并生成本地视频；不上传、不写存储 */
+  /** 用最近一次结果逐位重放并生成本地视频；不上传、不写存储 */
   async function exportVideo() {
     const draw = lastDraw;
-    if (!draw || videoBusy || draw.winners.length === 0) return;
-
-    const mime = pickVideoMimeType();
-    if (!mime) {
-      setVideoStatus('当前浏览器不支持视频导出，请使用 Chrome / Edge');
-      return;
-    }
+    if (!draw || videoBusy || running || draw.winners.length === 0) return;
 
     videoBusy = true;
-    updateVideoButton();
+    syncControls();
     setVideoStatus('正在生成视频…');
 
     const canvas = document.createElement('canvas');
@@ -328,31 +386,31 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         return;
       }
 
-      const sequence = buildVideoSequence(draw.participants, draw.winners[0]);
-      const filler = draw.participants.filter((name) => name !== draw.winners[0]).slice(0, 2);
-      const rows = [...sequence, ...(filler.length > 0 ? filler : [draw.winners[0], draw.winners[0]])];
-      const winnerIndex = sequence.length - 1;
       const duration = drawVideoDurationMs(draw.winners.length);
-
       stream = capture.call(canvas, 30);
-      recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 4_000_000 });
+      const created = createVideoRecorder(stream);
+      if (!created) {
+        setVideoStatus('当前浏览器不支持视频导出，请使用 Chrome / Edge');
+        return;
+      }
+
+      const activeRecorder: MediaRecorder = created.recorder;
+      recorder = activeRecorder;
       const chunks: BlobPart[] = [];
-      recorder.ondataavailable = (event) => {
+      activeRecorder.ondataavailable = (event: BlobEvent) => {
         if (event.data && event.data.size > 0) chunks.push(event.data);
       };
       const stopped = new Promise<void>((resolve) => {
-        recorder!.onstop = () => resolve();
+        activeRecorder.onstop = () => resolve();
       });
-      recorder.start();
+      activeRecorder.start();
 
       const startedAt = performance.now();
       await new Promise<void>((resolve) => {
         const tick = () => {
           const elapsed = performance.now() - startedAt;
           drawVideoFrame(ctx, {
-            sequence: rows,
-            winnerIndex,
-            participantCount: draw.participants.length,
+            participants: draw.participants,
             winners: draw.winners,
             timeMs: elapsed,
           });
@@ -365,11 +423,11 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         window.requestAnimationFrame(tick);
       });
 
-      recorder.stop();
+      activeRecorder.stop();
       await stopped;
       recorder = null;
 
-      const blob = new Blob(chunks, { type: mime });
+      const blob = new Blob(chunks, { type: created.mime });
       if (blob.size === 0) {
         setVideoStatus('视频生成失败，请重试');
         return;
@@ -378,7 +436,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = videoFileName(mime);
+      link.download = videoFileName(created.mime);
       document.body.append(link);
       link.click();
       link.remove();
@@ -396,7 +454,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         }
       }
       videoBusy = false;
-      updateVideoButton();
+      syncControls();
     }
   }
 
@@ -412,6 +470,8 @@ import BaseLayout from '../layouts/BaseLayout.astro';
   startButton?.addEventListener('click', () => {
     void startDraw();
   });
+
+  skipButton?.addEventListener('click', requestSkip);
 
   videoButton?.addEventListener('click', () => {
     void exportVideo();
@@ -495,8 +555,20 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     letter-spacing: 0.14em;
   }
 
+  .skip-btn {
+    width: 100%;
+    min-height: 40px;
+    margin-top: 10px;
+    font-size: 0.8rem;
+  }
+
+  .skip-btn[hidden] {
+    display: none;
+  }
+
   .start-btn:disabled,
-  .count-select:disabled {
+  .count-select:disabled,
+  .skip-btn:disabled {
     opacity: 0.45;
     cursor: not-allowed;
   }

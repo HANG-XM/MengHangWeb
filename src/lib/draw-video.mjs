@@ -40,14 +40,62 @@ export function pickVideoMimeType(isSupported) {
   return null;
 }
 
+/**
+ * 按候选顺序实际尝试构造 MediaRecorder：先查 isTypeSupported，再 try/catch 构造，失败换下一个。
+ * 返回 { recorder, mime }，全部失败返回 null。
+ */
+export function createVideoRecorder(stream, options = {}) {
+  const Recorder = options.MediaRecorderClass ?? globalThis.MediaRecorder;
+  if (typeof Recorder !== 'function') return null;
+
+  const isSupported =
+    options.isTypeSupported ??
+    ((mime) => {
+      try {
+        return typeof Recorder.isTypeSupported === 'function' ? Boolean(Recorder.isTypeSupported(mime)) : true;
+      } catch {
+        return false;
+      }
+    });
+
+  for (const mime of VIDEO_MIME_CANDIDATES) {
+    try {
+      if (!isSupported(mime)) continue;
+      const recorder = new Recorder(stream, { mimeType: mime, videoBitsPerSecond: 4_000_000 });
+      return { recorder, mime };
+    } catch {
+      /* 构造失败：继续尝试下一个候选 */
+    }
+  }
+  return null;
+}
+
 export function videoExtensionFor(mime) {
   return typeof mime === 'string' && mime.includes('mp4') ? 'mp4' : 'webm';
 }
 
-/** 片头 0.8s + 签条滚动至 3.2s + 每位 0.4s + 片尾停留 1.2s */
+const INTRO_MS = 800;
+const PER_WINNER_MS = 1000;
+const SPIN_MS = 700;
+const OUTRO_MS = 1200;
+
+/** 片头 0.8s + 每位 1.0s + 片尾停留 1.2s */
 export function drawVideoDurationMs(winnerCount) {
   const count = Number.isInteger(winnerCount) && winnerCount > 0 ? winnerCount : 1;
-  return 3200 + 400 * count + 1200;
+  return INTRO_MS + PER_WINNER_MS * count + OUTRO_MS;
+}
+
+/** 逐位时间轴：每位 700ms 滚动 + 300ms 揭晓，片尾 1.2s 停留 */
+export function videoTimeline(winnerCount) {
+  const count = Number.isInteger(winnerCount) && winnerCount > 0 ? winnerCount : 1;
+  return {
+    introEnd: INTRO_MS,
+    perWinner: PER_WINNER_MS,
+    spinMs: SPIN_MS,
+    revealAt: Array.from({ length: count }, (_, index) => INTRO_MS + index * PER_WINNER_MS + SPIN_MS),
+    outroStart: INTRO_MS + PER_WINNER_MS * count,
+    total: INTRO_MS + PER_WINNER_MS * count + OUTRO_MS,
+  };
 }
 
 export function videoFileName(mime, date = new Date()) {
@@ -60,6 +108,61 @@ export function videoFileName(mime, date = new Date()) {
 
 export function buildVideoSequence(participants, firstWinner) {
   return buildReelSequence(participants, firstWinner, 40);
+}
+
+/* --------------------------------- 片尾布局 -------------------------------- */
+
+const LAYOUT_MARGIN_X = 80;
+const LAYOUT_TOP = 190;
+const LAYOUT_BOTTOM_GAP = 110;
+
+/**
+ * 片尾中奖名单布局：1–4 人单列、5–10 人两列、更多人三列；
+ * 行高与字号随人数收缩，保证 1280×720 内不越界、不重叠。
+ */
+export function computeWinnerLayout(winnerCount, width = VIDEO_WIDTH, height = VIDEO_HEIGHT) {
+  const count = Number.isInteger(winnerCount) && winnerCount > 0 ? winnerCount : 1;
+  const areaWidth = width - LAYOUT_MARGIN_X * 2;
+  const areaHeight = height - LAYOUT_TOP - LAYOUT_BOTTOM_GAP;
+  const columns = count <= 4 ? 1 : count <= 10 ? 2 : 3;
+  const rows = Math.ceil(count / columns);
+  const gapX = columns === 1 ? 0 : 48;
+  const columnWidth = (areaWidth - gapX * (columns - 1)) / columns;
+  const rowHeight = areaHeight / rows;
+  const nameSize = Math.max(
+    16,
+    Math.min(columns === 1 ? 34 : 28, Math.floor(Math.min(rowHeight * 0.44, columnWidth * 0.16))),
+  );
+  return {
+    count,
+    columns,
+    rows,
+    left: LAYOUT_MARGIN_X,
+    top: LAYOUT_TOP,
+    areaWidth,
+    areaHeight,
+    gapX,
+    columnWidth,
+    rowHeight,
+    nameSize,
+  };
+}
+
+/** 中奖卡矩形：供绘制与测试共用，保证布局计算只有一份 */
+export function winnerCardRects(winnerCount, width = VIDEO_WIDTH, height = VIDEO_HEIGHT) {
+  const layout = computeWinnerLayout(winnerCount, width, height);
+  const rects = [];
+  for (let index = 0; index < layout.count; index += 1) {
+    const column = index % layout.columns;
+    const row = Math.floor(index / layout.columns);
+    rects.push({
+      x: layout.left + column * (layout.columnWidth + layout.gapX),
+      y: layout.top + row * layout.rowHeight,
+      width: layout.columnWidth,
+      height: layout.rowHeight,
+    });
+  }
+  return rects;
 }
 
 /* --------------------------------- 绘制常量 -------------------------------- */
@@ -80,13 +183,9 @@ const COLOR = {
   gold: '#f2b544',
 };
 
-const INTRO_MS = 800;
-const REEL_END_MS = 3200;
-const REVEAL_STEP_MS = 400;
-const CARD_REVEAL_MS = 300;
 const REEL_ROWS = 5;
 const REEL_ROW_H = 72;
-const WINDOW_TOP = VIDEO_HEIGHT / 2 - (REEL_ROWS / 2) * REEL_ROW_H;
+const WINDOW_TOP = 176;
 const WINDOW_LEFT = 240;
 const WINDOW_WIDTH = VIDEO_WIDTH - WINDOW_LEFT * 2;
 
@@ -132,18 +231,18 @@ function paintHeader(ctx, participantCount, winnerCount) {
   ctx.textAlign = 'left';
   ctx.fillStyle = COLOR.text;
   setFont(ctx, 26, SERIF, '400');
-  ctx.fillText('梦杭家族 · 自定义抽奖', 80, 74);
+  ctx.fillText('梦杭家族 · 自定义抽奖', LAYOUT_MARGIN_X, 74);
 
   ctx.textAlign = 'right';
   ctx.fillStyle = COLOR.faint;
   setFont(ctx, 20, SANS, '400');
-  ctx.fillText(`参与 ${participantCount} 人 · 抽取 ${winnerCount} 位`, VIDEO_WIDTH - 80, 74);
+  ctx.fillText(`参与 ${participantCount} 人 · 抽取 ${winnerCount} 位`, VIDEO_WIDTH - LAYOUT_MARGIN_X, 74);
 
   ctx.strokeStyle = COLOR.border;
   ctx.lineWidth = 1;
   ctx.beginPath();
-  ctx.moveTo(80, 100.5);
-  ctx.lineTo(VIDEO_WIDTH - 80, 100.5);
+  ctx.moveTo(LAYOUT_MARGIN_X, 100.5);
+  ctx.lineTo(VIDEO_WIDTH - LAYOUT_MARGIN_X, 100.5);
   ctx.stroke();
 }
 
@@ -175,7 +274,6 @@ function paintReel(ctx, sequence, winnerIndex, progress) {
   ctx.fillStyle = COLOR.surface;
   ctx.fillRect(WINDOW_LEFT, WINDOW_TOP, WINDOW_WIDTH, REEL_ROWS * REEL_ROW_H);
 
-  // 中间中奖位：淡金色底 + 上下金色指示线
   ctx.fillStyle = COLOR.surfaceSoft;
   ctx.fillRect(WINDOW_LEFT, WINDOW_TOP + 2 * REEL_ROW_H, WINDOW_WIDTH, REEL_ROW_H);
 
@@ -219,102 +317,129 @@ function paintReel(ctx, sequence, winnerIndex, progress) {
     ctx.lineTo(WINDOW_LEFT + WINDOW_WIDTH, y);
     ctx.stroke();
   }
-
-  ctx.textAlign = 'center';
-  ctx.fillStyle = COLOR.gold;
-  setFont(ctx, 20, SANS, '400');
-  ctx.fillText('抽签中…', VIDEO_WIDTH / 2, WINDOW_TOP + REEL_ROWS * REEL_ROW_H + 54);
 }
 
-function paintWinners(ctx, winners, timeMs) {
-  ctx.textAlign = 'left';
-  ctx.fillStyle = COLOR.text;
-  setFont(ctx, 26, SERIF, '400');
-  ctx.fillText('梦杭家族 · 自定义抽奖', 80, 74);
-  ctx.textAlign = 'right';
-  ctx.fillStyle = COLOR.faint;
-  setFont(ctx, 20, SANS, '400');
-  ctx.fillText(`共 ${winners.length} 位中奖`, VIDEO_WIDTH - 80, 74);
-
-  ctx.strokeStyle = COLOR.border;
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(80, 100.5);
-  ctx.lineTo(VIDEO_WIDTH - 80, 100.5);
-  ctx.stroke();
-
-  const count = winners.length;
-  const columns = count > 5 ? 2 : 1;
-  const rows = Math.ceil(count / columns);
-  const gapX = 56;
-  const areaTop = 190;
-  const areaBottom = 610;
-  const columnWidth = (WINDOW_WIDTH + 80 - gapX * (columns - 1)) / columns;
-  const rowHeight = Math.min(96, (areaBottom - areaTop) / Math.max(rows, 1));
-  const nameSize = columns === 1 ? (rows > 6 ? 30 : 34) : 28;
-  const left = 80;
+/** 滚动期间已揭晓的中奖者，以签条标签累加显示在窗口下方 */
+function paintRevealedChips(ctx, winners, revealed) {
+  const top = WINDOW_TOP + REEL_ROWS * REEL_ROW_H + 46;
+  const maxRight = VIDEO_WIDTH - LAYOUT_MARGIN_X;
+  let x = LAYOUT_MARGIN_X;
+  let y = top;
 
   ctx.textAlign = 'left';
-  for (let index = 0; index < count; index += 1) {
-    const appearAt = REEL_END_MS + index * REVEAL_STEP_MS;
-    if (timeMs < appearAt) continue;
-    const progress = clamp01((timeMs - appearAt) / CARD_REVEAL_MS);
-    const eased = easeOutCubic(progress);
-    const column = index % columns;
-    const row = Math.floor(index / columns);
-    const x = left + column * (columnWidth + gapX);
-    const y = areaTop + row * rowHeight;
-    const shift = (1 - eased) * 18;
+  for (let index = 0; index < revealed; index += 1) {
+    const order = String(index + 1).padStart(2, '0');
+    const name = winners[index];
+    setFont(ctx, 18, MONO, '400');
+    const orderWidth = ctx.measureText(order).width;
+    setFont(ctx, 20, SERIF, '400');
+    const nameWidth = Math.min(ctx.measureText(name).width, 220);
+    const chipWidth = orderWidth + nameWidth + 44;
 
-    ctx.save();
-    ctx.globalAlpha = eased;
+    if (x + chipWidth > maxRight) {
+      x = LAYOUT_MARGIN_X;
+      y += 48;
+    }
+
+    ctx.strokeStyle = COLOR.border;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x + 0.5, y - 26.5, chipWidth, 38);
 
     ctx.fillStyle = COLOR.gold;
-    setFont(ctx, 20, MONO, '400');
-    ctx.fillText(String(index + 1).padStart(2, '0'), x, y + rowHeight / 2 + shift);
+    setFont(ctx, 18, MONO, '400');
+    ctx.fillText(order, x + 14, y);
 
     ctx.fillStyle = COLOR.text;
-    setFont(ctx, nameSize, SERIF, '400');
-    const nameX = x + 58;
-    ctx.fillText(fitText(ctx, winners[index], columnWidth - 80), nameX, y + rowHeight / 2 + 10 + shift);
+    setFont(ctx, 20, SERIF, '400');
+    ctx.fillText(fitText(ctx, name, 220), x + 14 + orderWidth + 16, y);
+
+    x += chipWidth + 16;
+  }
+}
+
+function paintPhaseLabel(ctx, index, total, name) {
+  ctx.textAlign = 'center';
+  if (name) {
+    ctx.fillStyle = COLOR.gold;
+    setFont(ctx, 20, SANS, '400');
+    ctx.fillText(`第 ${index + 1} / ${total} 位：${name}`, VIDEO_WIDTH / 2, VIDEO_HEIGHT - 62);
+  } else {
+    ctx.fillStyle = COLOR.dim;
+    setFont(ctx, 20, SANS, '400');
+    ctx.fillText(`抽取第 ${index + 1} / ${total} 位…`, VIDEO_WIDTH / 2, VIDEO_HEIGHT - 62);
+  }
+}
+
+function paintFinalWinners(ctx, winners, elapsed) {
+  const layout = computeWinnerLayout(winners.length);
+  const rects = winnerCardRects(winners.length);
+  const opacity = clamp01(elapsed / 240);
+
+  ctx.save();
+  ctx.globalAlpha = opacity;
+  for (let index = 0; index < rects.length; index += 1) {
+    const rect = rects[index];
+    const baseline = rect.y + rect.height / 2;
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = COLOR.gold;
+    setFont(ctx, Math.max(16, Math.round(layout.nameSize * 0.62)), MONO, '400');
+    ctx.fillText(String(index + 1).padStart(2, '0'), rect.x, baseline);
+
+    ctx.fillStyle = COLOR.text;
+    setFont(ctx, layout.nameSize, SERIF, '400');
+    const nameX = rect.x + Math.max(46, layout.nameSize * 1.6);
+    const maxNameWidth = Math.max(40, rect.x + rect.width - nameX - 8);
+    ctx.fillText(fitText(ctx, winners[index], maxNameWidth), nameX, baseline + layout.nameSize * 0.3);
 
     ctx.strokeStyle = COLOR.border;
     ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.moveTo(x, y + rowHeight - 0.5 + shift);
-    ctx.lineTo(x + columnWidth, y + rowHeight - 0.5 + shift);
+    ctx.moveTo(rect.x, rect.y + rect.height - 0.5);
+    ctx.lineTo(rect.x + rect.width, rect.y + rect.height - 0.5);
     ctx.stroke();
-
-    ctx.restore();
   }
+  ctx.restore();
 
-  const finished = REEL_END_MS + count * REVEAL_STEP_MS;
-  if (timeMs >= finished) {
-    ctx.textAlign = 'center';
-    ctx.fillStyle = COLOR.faint;
-    setFont(ctx, 18, SANS, '400');
-    ctx.fillText('梦杭家族 · 自定义抽奖', VIDEO_WIDTH / 2, VIDEO_HEIGHT - 54);
-  }
+  ctx.textAlign = 'right';
+  ctx.fillStyle = COLOR.faint;
+  setFont(ctx, 18, SANS, '400');
+  ctx.fillText('梦杭家族 · 自定义抽奖', VIDEO_WIDTH - LAYOUT_MARGIN_X, VIDEO_HEIGHT - 54);
 }
 
 /**
  * 绘制视频的某一帧。
  * @param {CanvasRenderingContext2D} ctx
- * @param {{ sequence: string[], winnerIndex: number, participantCount: number,
- *   winners: string[], timeMs: number }} frame
+ * @param {{ participants: string[], winners: string[], timeMs: number }} frame
  */
 export function drawVideoFrame(ctx, frame) {
-  const { sequence, winnerIndex, participantCount, winners, timeMs } = frame;
+  const { participants, winners, timeMs } = frame;
+  const count = winners.length;
+  const timeline = videoTimeline(count);
   paintBackground(ctx);
 
-  if (timeMs < INTRO_MS) {
-    paintIntro(ctx, participantCount, winners.length);
+  if (timeMs < timeline.introEnd) {
+    paintIntro(ctx, participants.length, count);
     return;
   }
-  if (timeMs < REEL_END_MS) {
-    paintHeader(ctx, participantCount, winners.length);
-    paintReel(ctx, sequence, winnerIndex, (timeMs - INTRO_MS) / (REEL_END_MS - INTRO_MS));
+
+  if (timeMs >= timeline.outroStart) {
+    paintHeader(ctx, participants.length, count);
+    paintFinalWinners(ctx, winners, timeMs - timeline.outroStart);
     return;
   }
-  paintWinners(ctx, winners, timeMs);
+
+  const index = Math.min(count - 1, Math.floor((timeMs - timeline.introEnd) / timeline.perWinner));
+  const phase = timeMs - timeline.introEnd - index * timeline.perWinner;
+  const progress = clamp01(phase / timeline.spinMs);
+  const settled = phase >= timeline.spinMs;
+
+  const sequence = buildVideoSequence(participants, winners[index]);
+  const filler = participants.filter((name) => name !== winners[index]).slice(0, 2);
+  const rows = [...sequence, ...(filler.length > 0 ? filler : [winners[index], winners[index]])];
+
+  paintHeader(ctx, participants.length, count);
+  paintReel(ctx, rows, sequence.length - 1, progress);
+  paintRevealedChips(ctx, winners, settled ? index + 1 : index);
+  paintPhaseLabel(ctx, index, count, settled ? winners[index] : null);
 }
