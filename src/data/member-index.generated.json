@@ -7,7 +7,7 @@
     "keyLengthBits": 256,
     "encoding": "base64url"
   },
-  "generatedAt": "2026-12-26T07:16:16.617Z",
+  "generatedAt": "2026-12-26T07:27:09.809Z",
   "members": [
     {
       "idKey": "hpOueE5aDvplc3nyuAmiHNv04zBUzEsE7DN3LBt_7lI",
@@ -25,12 +25,12 @@
         {
           "type": "reward",
           "sortDate": "2026-12-14",
-          "periodLabel": "2026年 · 第50周",
+          "periodLabel": "2026年 · 第51周",
           "title": "活跃奖励",
           "detail": "快乐水*1",
           "familyWeekly": {
             "season": "2026下",
-            "weekLabel": "第50周",
+            "weekLabel": "第51周",
             "dateRange": "12.14–12.20",
             "rank": 38,
             "reward": "2000白金币"
@@ -55,12 +55,12 @@
         {
           "type": "reward",
           "sortDate": "2026-12-14",
-          "periodLabel": "2026年 · 第50周",
+          "periodLabel": "2026年 · 第51周",
           "title": "活跃奖励",
           "detail": "快乐水*1",
           "familyWeekly": {
             "season": "2026下",
-            "weekLabel": "第50周",
+            "weekLabel": "第51周",
             "dateRange": "12.14–12.20",
             "rank": 38,
             "reward": "2000白金币"
@@ -90,7 +90,7 @@
           "detail": "在任",
           "familyWeekly": {
             "season": "2026下",
-            "weekLabel": "第50周",
+            "weekLabel": "第51周",
             "dateRange": "12.14–12.20",
             "rank": 38,
             "reward": "2000白金币"
@@ -100,12 +100,12 @@
         {
           "type": "reward",
           "sortDate": "2026-12-14",
-          "periodLabel": "2026年 · 第50周",
+          "periodLabel": "2026年 · 第51周",
           "title": "活跃奖励",
           "detail": "快乐水*1",
           "familyWeekly": {
             "season": "2026下",
-            "weekLabel": "第50周",
+            "weekLabel": "第51周",
             "dateRange": "12.14–12.20",
             "rank": 38,
             "reward": "2000白金币"
@@ -115,12 +115,12 @@
         {
           "type": "reward",
           "sortDate": "2026-12-07",
-          "periodLabel": "2026年 · 第49周",
+          "periodLabel": "2026年 · 第50周",
           "title": "活跃奖励",
           "detail": "快乐水*1",
           "familyWeekly": {
             "season": "2026下",
-            "weekLabel": "第49周",
+            "weekLabel": "第50周",
             "dateRange": "12.07–12.13",
             "rank": 41,
             "reward": "2000白金币"
@@ -150,7 +150,7 @@
           "detail": "任期 214 天",
           "familyWeekly": {
             "season": "2026下",
-            "weekLabel": "第49周",
+            "weekLabel": "第50周",
             "dateRange": "12.07–12.13",
             "rank": 41,
             "reward": "2000白金币"
@@ -195,12 +195,12 @@
         {
           "type": "reward",
           "sortDate": "2026-12-07",
-          "periodLabel": "2026年 · 第49周",
+          "periodLabel": "2026年 · 第50周",
           "title": "活跃奖励",
           "detail": "快乐水*1",
           "familyWeekly": {
             "season": "2026下",
-            "weekLabel": "第49周",
+            "weekLabel": "第50周",
             "dateRange": "12.07–12.13",
             "rank": 41,
             "reward": "2000白金币"
@@ -225,12 +225,12 @@
         {
           "type": "reward",
           "sortDate": "2026-12-07",
-          "periodLabel": "2026年 · 第49周",
+          "periodLabel": "2026年 · 第50周",
           "title": "活跃奖励",
           "detail": "快乐水*1",
           "familyWeekly": {
             "season": "2026下",
-            "weekLabel": "第49周",
+            "weekLabel": "第50周",
             "dateRange": "12.07–12.13",
             "rank": 41,
             "reward": "2000白金币"
@@ -246,7 +246,7 @@
       "aliases": [],
       "summary": {
         "statusLabel": "活跃成员",
-        "rewardCount": 1,
+        "rewardCount": 2,
         "deputyTermCount": 0,
         "firstRecordDate": "2026-12-07",
         "lastRecordDate": "2026-12-07"
@@ -255,16 +255,25 @@
         {
           "type": "reward",
           "sortDate": "2026-12-07",
-          "periodLabel": "2026年 · 第49周",
+          "periodLabel": "2026年 · 第50周",
           "title": "活跃奖励",
           "detail": "快乐水*1",
           "familyWeekly": {
             "season": "2026下",
-            "weekLabel": "第49周",
+            "weekLabel": "第50周",
             "dateRange": "12.07–12.13",
             "rank": 41,
             "reward": "2000白金币"
           },
+          "familyMonthly": null
+        },
+        {
+          "type": "reward",
+          "sortDate": null,
+          "periodLabel": "2026年 · 第52周",
+          "title": "活跃奖励",
+          "detail": "快乐水*1",
+          "familyWeekly": null,
           "familyMonthly": null
         }
       ]
@@ -327,11 +336,11 @@
     {
       "idKey": "h7XXiCr0MD-RlKU2BvzWRELdMggE1AdhudZP_WjV9qM",
       "idMasked": "197***725",
-      "name": "墨鸢迎尘缘",
+      "name": "尘缘",
       "aliases": [],
       "summary": {
         "statusLabel": "在任副组长",
-        "rewardCount": 0,
+        "rewardCount": 1,
         "deputyTermCount": 1,
         "firstRecordDate": "2026-04-18",
         "lastRecordDate": "2026-04-18"
@@ -356,6 +365,15 @@
             "rank": 65,
             "reward": "400点券"
           }
+        },
+        {
+          "type": "reward",
+          "sortDate": null,
+          "periodLabel": "2026年 · 第52周",
+          "title": "活跃奖励",
+          "detail": "快乐水*1",
+          "familyWeekly": null,
+          "familyMonthly": null
         }
       ]
     },
@@ -466,6 +484,30 @@
             "rank": 125,
             "reward": "200点券"
           }
+        }
+      ]
+    },
+    {
+      "idKey": "5QpL7oNeWW3H8tOD2oSAs7dsn0-pRYH5TT9LWZUJVn4",
+      "idMasked": "293***727",
+      "name": "尘缘由尽",
+      "aliases": [],
+      "summary": {
+        "statusLabel": "活跃成员",
+        "rewardCount": 1,
+        "deputyTermCount": 0,
+        "firstRecordDate": null,
+        "lastRecordDate": null
+      },
+      "timeline": [
+        {
+          "type": "reward",
+          "sortDate": null,
+          "periodLabel": "2026年 · 第52周",
+          "title": "活跃奖励",
+          "detail": "快乐水*1",
+          "familyWeekly": null,
+          "familyMonthly": null
         }
       ]
     }
