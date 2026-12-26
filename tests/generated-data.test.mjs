@@ -68,6 +68,37 @@ test('副组长只保留脱敏 ID', () => {
   }
 });
 
+test('职位表：leaders 输出仍只包含副组长', () => {
+  for (const leader of [...data.leaders.current, ...data.leaders.history]) {
+    assert.equal(leader.position, '副组长', `leaders 中出现非副组长：${leader.position}`);
+  }
+  assert.equal(data.leaders.current.length, 2, '在任副组长数量变化');
+  assert.equal(data.meta.counts.leadersCurrent, data.leaders.current.length);
+  assert.equal(data.meta.counts.leadersHistory, data.leaders.history.length);
+  assert.equal(data.leaders.current.every((leader) => leader.isCurrent), true);
+});
+
+test('成员索引包含组长、副组长与活跃成员状态，且没有「潜在成员」', () => {
+  const labels = new Set(memberIndex.members.map((member) => member.summary.statusLabel));
+  for (const expected of ['在任组长', '在任副组长', '曾任副组长', '活跃成员']) {
+    assert.ok(labels.has(expected), `成员索引缺少状态：${expected}`);
+  }
+  assert.equal(labels.has('潜在成员'), false, '成员索引不应出现「潜在成员」状态');
+});
+
+test('成员索引包含组长时间线标题', () => {
+  const leader = memberIndex.members.find((member) => member.summary.statusLabel === '在任组长');
+  assert.ok(leader, '没有在任组长');
+  assert.ok(
+    leader.timeline.some((event) => event.title === '担任组长'),
+    '组长时间线缺少「担任组长」',
+  );
+  assert.ok(
+    !leader.timeline.some((event) => event.title === '担任副组长'),
+    '组长时间线不应出现副组长标题',
+  );
+});
+
 test('周排名：最新一期必须来自有效结束日期', () => {
   const valid = data.weekly.filter((item) => Boolean(item.endDate));
   assert.ok(valid.length > 0, '没有任何带有效结束日期的记录');

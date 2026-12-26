@@ -1,7 +1,7 @@
 {
   "meta": {
     "sourceFile": "Clan.xlsx",
-    "generatedAt": "2026-12-26T07:27:09.809Z",
+    "generatedAt": "2026-12-26T07:59:15.726Z",
     "counts": {
       "weekly": 93,
       "monthly": 17,
@@ -20,6 +20,12 @@
         "message": "第 79–95 行的 2021 年记录排在第 54–78 行的 2025 年记录之后，年份不连续",
         "sheet": "周排名",
         "row": 79
+      },
+      {
+        "code": "START_MISSING",
+        "message": "开始时间为空",
+        "sheet": "职位表",
+        "row": 3
       }
     ]
   },
@@ -1914,6 +1920,7 @@
   "leaders": {
     "current": [
       {
+        "position": "副组长",
         "name": "TDZ阿蒙",
         "idMasked": "203**857",
         "status": "在任",
@@ -1923,9 +1930,10 @@
         "isCurrent": true,
         "needsReview": false,
         "issues": [],
-        "sourceRow": 8
+        "sourceRow": 9
       },
       {
+        "position": "副组长",
         "name": "尘缘",
         "idMasked": "197***725",
         "status": "在任",
@@ -1935,11 +1943,12 @@
         "isCurrent": true,
         "needsReview": false,
         "issues": [],
-        "sourceRow": 4
+        "sourceRow": 5
       }
     ],
     "history": [
       {
+        "position": "副组长",
         "name": "TDZ阿蒙",
         "idMasked": "203**857",
         "status": "在任",
@@ -1949,9 +1958,10 @@
         "isCurrent": true,
         "needsReview": false,
         "issues": [],
-        "sourceRow": 8
+        "sourceRow": 9
       },
       {
+        "position": "副组长",
         "name": "眙萝♡⁵²⁰",
         "idMasked": "107***242",
         "status": "卸任",
@@ -1961,9 +1971,10 @@
         "isCurrent": false,
         "needsReview": false,
         "issues": [],
-        "sourceRow": 7
+        "sourceRow": 8
       },
       {
+        "position": "副组长",
         "name": "尘缘",
         "idMasked": "197***725",
         "status": "在任",
@@ -1973,9 +1984,10 @@
         "isCurrent": true,
         "needsReview": false,
         "issues": [],
-        "sourceRow": 4
+        "sourceRow": 5
       },
       {
+        "position": "副组长",
         "name": "Ax50啊风",
         "idMasked": "188***985",
         "status": "卸任",
@@ -1985,9 +1997,10 @@
         "isCurrent": false,
         "needsReview": false,
         "issues": [],
-        "sourceRow": 3
+        "sourceRow": 4
       },
       {
+        "position": "副组长",
         "name": "莫离",
         "idMasked": "183***598",
         "status": "卸任",
@@ -1997,9 +2010,10 @@
         "isCurrent": false,
         "needsReview": false,
         "issues": [],
-        "sourceRow": 5
+        "sourceRow": 6
       },
       {
+        "position": "副组长",
         "name": "那年夏天",
         "idMasked": "249****620",
         "status": "卸任",
@@ -2009,9 +2023,14 @@
         "isCurrent": false,
         "needsReview": false,
         "issues": [],
-        "sourceRow": 6
+        "sourceRow": 7
       }
-    ]
+    ],
+    "positionCounts": {
+      "组长": 1,
+      "副组长": 6
+    },
+    "total": 7
   },
   "cards": [
     {

@@ -148,8 +148,7 @@ const indexJson = toInlineJson(memberIndex);
 
       const meta = el('p', 'member-meta');
       meta.appendChild(el('span', 'mono', `ID ${member.idMasked ?? '待核对'}`));
-      const statusClass =
-        member.summary.statusLabel === '在任副组长'
+      const statusClass = member.summary.statusLabel.startsWith('在任')
           ? 'member-status is-current'
           : 'member-status';
       meta.appendChild(el('span', statusClass, member.summary.statusLabel));
@@ -249,7 +248,7 @@ const indexJson = toInlineJson(memberIndex);
         const idKey = await computeIdKey(normalized);
         const member = index.members.find((item) => item.idKey === idKey);
         if (!member) {
-          showMessage('未找到对应档案，请核对完整 ID', 'empty');
+          showMessage('潜在成员', 'empty');
           return;
         }
         renderMember(member);

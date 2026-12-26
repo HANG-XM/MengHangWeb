@@ -201,3 +201,83 @@ test('成员索引不含完整 ID 或明文字段', () => {
   assert.ok(!/"(id|rawId|fullId)"/.test(json), '输出中存在明文字段');
   assert.ok(json.includes('"idKey"'));
 });
+
+/* -------------------------------- 职位区分 ------------------------------- */
+
+test('旧数据缺少 position 时按副组长处理', () => {
+  const facts = [
+    { id: '197000725', kind: 'deputy', name: '墨鸢', status: '在任', isCurrent: true, startDate: '2026-04-18', endDate: null, tenureDays: null, sourceRow: 15 },
+  ];
+  const member = buildMemberIndex(facts, weekly, monthly).members[0];
+  assert.equal(member.summary.statusLabel, '在任副组长');
+  assert.equal(member.timeline[0].title, '担任副组长');
+});
+
+test('在任组长：状态与时间线标题按职位生成', () => {
+  const facts = [
+    { id: '20367857', kind: 'deputy', position: '组长', name: 'TDZ阿蒙', status: '在任', isCurrent: true, startDate: null, endDate: null, tenureDays: null, sourceRow: 3 },
+  ];
+  const member = buildMemberIndex(facts, weekly, monthly).members[0];
+  assert.equal(member.summary.statusLabel, '在任组长');
+  assert.equal(member.summary.deputyTermCount, 1);
+  const start = member.timeline.find((event) => event.type === 'deputy-start');
+  assert.equal(start.title, '担任组长');
+  assert.equal(start.periodLabel, '日期待核对');
+  assert.equal(start.detail, '在任');
+});
+
+test('曾任组长：卸任后状态与时间线都显示组长', () => {
+  const facts = [
+    { id: '188233985', kind: 'deputy', position: '组长', name: 'Ax50啊风', status: '卸任', isCurrent: false, startDate: '2026-04-12', endDate: '2026-05-03', tenureDays: 21, sourceRow: 16 },
+  ];
+  const member = buildMemberIndex(facts, weekly, monthly).members[0];
+  assert.equal(member.summary.statusLabel, '曾任组长');
+  const titles = member.timeline.map((event) => event.title);
+  assert.ok(titles.includes('担任组长'));
+  assert.ok(titles.includes('卸任组长'));
+  assert.ok(!titles.some((title) => title.includes('副组长')));
+});
+
+test('同一 ID 既有活跃奖励又有在任组长时，状态仍为在任组长', () => {
+  const facts = [
+    { id: '20367857', kind: 'deputy', position: '组长', name: 'TDZ阿蒙', status: '在任', isCurrent: true, startDate: '2026-12-14', endDate: null, tenureDays: null, sourceRow: 3 },
+    { id: '20367857', kind: 'reward', name: 'TDZ阿蒙', year: 2026, week: 50, weekLabel: '50周', reward: '快乐水*1', sourceRow: 41 },
+  ];
+  const member = buildMemberIndex(facts, weekly, monthly).members[0];
+  assert.equal(member.summary.statusLabel, '在任组长');
+  assert.equal(member.summary.rewardCount, 1);
+  assert.notEqual(member.summary.statusLabel, '活跃成员');
+});
+
+test('历史副组长 + 现任组长：状态取在任组长', () => {
+  const facts = [
+    { id: '162000823', kind: 'deputy', position: '副组长', name: '旧任', status: '卸任', isCurrent: false, startDate: '2025-01-05', endDate: '2025-06-05', tenureDays: 151, sourceRow: 20 },
+    { id: '162000823', kind: 'deputy', position: '组长', name: '现任', status: '在任', isCurrent: true, startDate: '2026-02-01', endDate: null, tenureDays: null, sourceRow: 3 },
+  ];
+  const member = buildMemberIndex(facts, weekly, monthly).members[0];
+  assert.equal(member.summary.statusLabel, '在任组长');
+  assert.equal(member.summary.deputyTermCount, 2);
+});
+
+test('同时担任组长与副组长时用 / 连接，组长在前', () => {
+  const facts = [
+    { id: '107608242', kind: 'deputy', position: '副组长', name: '眙萝', status: '在任', isCurrent: true, startDate: '2026-01-01', endDate: null, tenureDays: null, sourceRow: 9 },
+    { id: '107608242', kind: 'deputy', position: '组长', name: '眙萝', status: '在任', isCurrent: true, startDate: '2026-03-01', endDate: null, tenureDays: null, sourceRow: 3 },
+  ];
+  const member = buildMemberIndex(facts, weekly, monthly).members[0];
+  assert.equal(member.summary.statusLabel, '在任组长/副组长');
+});
+
+test('只有历史职位时取最近一段职位，且不会出现「潜在成员」状态', () => {
+  const facts = [
+    { id: '162000823', kind: 'deputy', position: '组长', name: '甲', status: '卸任', isCurrent: false, startDate: '2025-01-05', endDate: '2025-06-05', tenureDays: 151, sourceRow: 4 },
+    { id: '162000823', kind: 'deputy', position: '副组长', name: '甲', status: '卸任', isCurrent: false, startDate: '2026-01-05', endDate: '2026-02-05', tenureDays: 31, sourceRow: 12 },
+    { id: '238429001', kind: 'reward', name: '乙', year: 2026, week: 49, weekLabel: '49周', reward: '快乐水*1', sourceRow: 44 },
+  ];
+  const index = buildMemberIndex(facts, weekly, monthly);
+  const ranked = index.members.find((member) => member.idMasked === '162***823');
+  assert.equal(ranked.summary.statusLabel, '曾任副组长');
+  for (const member of index.members) {
+    assert.notEqual(member.summary.statusLabel, '潜在成员');
+  }
+});

@@ -54,6 +54,7 @@ export interface RewardGroup {
 }
 
 export interface LeaderRecord {
+  position: string;
   name: string;
   idMasked: string | null;
   status: string;

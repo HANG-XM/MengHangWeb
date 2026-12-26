@@ -662,21 +662,29 @@ export function groupRewards(rows) {
   return list;
 }
 
-/* ----------------------------------- 副组长 ---------------------------------- */
+/* ----------------------------------- 职位表 ---------------------------------- */
 
+const LEADER_POSITIONS = ['组长', '副组长'];
+
+/**
+ * 遍历「职位表」全部行：组长与副组长都写入 memberFacts，
+ * 但 leaders 输出仍只保留副组长，保证 /leaders、导航与首页不变。
+ */
 function buildLeaders(sheet) {
   const header = findHeaderRow(
     sheet,
-    ['ID', '任职名称', '任职状态', '开始时间', '结束时间'],
-    '副组长',
+    ['ID', '任职名称', '任职', '任职状态', '开始时间', '结束时间'],
+    '职位表',
   );
   const cols = {
     name: columnOf(header, '任职名称'),
     id: columnOf(header, 'ID'),
+    position: columnOf(header, '任职'),
     status: columnOf(header, '任职状态'),
     start: columnOf(header, '开始时间'),
     end: columnOf(header, '结束时间'),
   };
+  const positionCounts = { 组长: 0, 副组长: 0 };
 
   const records = [];
   for (let r = header.rowNumber + 1; r <= sheet.rowCount; r += 1) {
@@ -684,6 +692,17 @@ function buildLeaders(sheet) {
     if (isBlankRow(row, Object.values(cols))) continue;
     const ctx = { sheet: sheet.name, row: r };
     const issues = [];
+
+    const positionText = textOf(row.getCell(cols.position));
+    const position = LEADER_POSITIONS.includes(positionText) ? positionText : null;
+    if (position === null) {
+      issues.push('POSITION_INVALID');
+      warn(
+        'POSITION_INVALID',
+        positionText ? `任职「${positionText}」不在组长 / 副组长范围内，职位待核对` : '任职为空，职位待核对',
+        ctx,
+      );
+    }
 
     const name = textOf(row.getCell(cols.name));
     if (!name) {
@@ -720,7 +739,28 @@ function buildLeaders(sheet) {
     }
     const tenureDays = endDate ? daysBetween(start.iso, endDate) : null;
 
+    if (position !== null) positionCounts[position] += 1;
+
+    if (id !== null && position !== null) {
+      memberFacts.push({
+        id,
+        kind: 'deputy',
+        position,
+        name: name || null,
+        status: status || (onDuty ? '在任' : '状态待核对'),
+        isCurrent: onDuty,
+        startDate: start.iso,
+        endDate,
+        tenureDays,
+        sourceRow: r,
+      });
+    }
+
+    // 职位无法识别时既不猜职位，也不写入副组长输出；只保留告警与 needsReview
+    if (position !== '副组长') continue;
+
     records.push({
+      position,
       name: name || '名称待核对',
       idMasked: id === null ? null : maskId(id),
       status: status || (onDuty ? '在任' : '状态待核对'),
@@ -732,20 +772,6 @@ function buildLeaders(sheet) {
       issues,
       sourceRow: r,
     });
-
-    if (id !== null) {
-      memberFacts.push({
-        id,
-        kind: 'deputy',
-        name: name || null,
-        status: status || (onDuty ? '在任' : '状态待核对'),
-        isCurrent: onDuty,
-        startDate: start.iso,
-        endDate,
-        tenureDays,
-        sourceRow: r,
-      });
-    }
   }
 
   const byStartDesc = (a, b) => {
@@ -758,9 +784,9 @@ function buildLeaders(sheet) {
   const current = records.filter((item) => item.isCurrent).sort(byStartDesc);
   const history = [...records].sort(byStartDesc);
 
-  if (current.length === 0) warn('LEADERS_EMPTY', '副组长表中没有「在任」成员');
+  if (current.length === 0) warn('LEADERS_EMPTY', '职位表中没有「在任」副组长');
 
-  return { current, history };
+  return { current, history, positionCounts, total: positionCounts.组长 + positionCounts.副组长 };
 }
 
 /* --------------------------------- 道具卡升级 -------------------------------- */
@@ -1143,8 +1169,11 @@ const yearOf = (isoDate) => (isoDate ? Number(isoDate.slice(0, 4)) : null);
 
 const EVENT_ORDER = { 'deputy-start': 0, 'deputy-end': 0, reward: 1 };
 
+/** 职位缺少 position 的旧数据按副组长处理，保证索引结构与文案兼容 */
+const positionOf = (fact) => (fact?.position === '组长' ? '组长' : '副组长');
+
 /**
- * 纯函数：按完整 ID 合并副组长与活跃奖励，生成成员索引。
+ * 纯函数：按完整 ID 合并职位（组长 / 副组长）与活跃奖励，生成成员索引。
  * 输出只含 idKey 与 idMasked，不含任何完整 ID 字段。
  */
 export function buildMemberIndex(facts, weekly, monthly, generatedAt = new Date().toISOString()) {
@@ -1165,12 +1194,13 @@ export function buildMemberIndex(facts, weekly, monthly, generatedAt = new Date(
 
     for (const fact of list) {
       if (fact.kind === 'deputy') {
+        const position = positionOf(fact);
         names.push({ name: fact.name ?? '', date: fact.startDate ?? null });
         events.push({
           type: 'deputy-start',
           sortDate: fact.startDate ?? null,
           periodLabel: fact.startDate ?? '日期待核对',
-          title: '担任副组长',
+          title: `担任${position}`,
           detail: fact.isCurrent ? '在任' : '任职开始',
           familyWeekly: findWeeklyForDate(weekly, fact.startDate),
           familyMonthly: findMonthlyForDate(monthly, yearOf(fact.startDate), monthOf(fact.startDate)),
@@ -1181,7 +1211,7 @@ export function buildMemberIndex(facts, weekly, monthly, generatedAt = new Date(
             type: 'deputy-end',
             sortDate: fact.endDate,
             periodLabel: fact.endDate,
-            title: '卸任副组长',
+            title: `卸任${position}`,
             detail:
               fact.tenureDays === null ? '任期天数待核对' : `任期 ${fact.tenureDays} 天`,
             familyWeekly: findWeeklyForDate(weekly, fact.endDate),
@@ -1236,11 +1266,24 @@ export function buildMemberIndex(facts, weekly, monthly, generatedAt = new Date(
     const aliases = [...new Set(named.map((item) => item.name))].filter((name) => name !== primaryName);
 
     const deputyFacts = list.filter((fact) => fact.kind === 'deputy');
+    // 在任职位优先；同时兼任多个职位时按「组长 / 副组长」顺序用 / 连接
+    const currentPositions = [];
+    for (const fact of deputyFacts) {
+      if (!fact.isCurrent) continue;
+      const position = positionOf(fact);
+      if (!currentPositions.includes(position)) currentPositions.push(position);
+    }
+    currentPositions.sort((a, b) => LEADER_POSITIONS.indexOf(a) - LEADER_POSITIONS.indexOf(b));
+
+    const latestPositionFact = [...deputyFacts]
+      .sort((a, b) => (b.startDate ?? '').localeCompare(a.startDate ?? ''))
+      .at(0);
+
     const statusLabel =
-      deputyFacts.some((fact) => fact.isCurrent)
-        ? '在任副组长'
+      currentPositions.length > 0
+        ? `在任${currentPositions.join('/')}`
         : deputyFacts.length > 0
-          ? '曾任副组长'
+          ? `曾任${positionOf(latestPositionFact)}`
           : '活跃成员';
 
     const dates = events.map((event) => event.sortDate).filter((value) => Boolean(value));
@@ -1391,7 +1434,7 @@ async function main() {
   const weekly = buildWeekly(requireSheet(workbook, '周排名'));
   const monthly = buildMonthly(requireSheet(workbook, '月排名'));
   const rewardGroups = buildRewards(requireSheet(workbook, '活跃奖励'));
-  const leaders = buildLeaders(requireSheet(workbook, '副组长'));
+  const leaders = buildLeaders(requireSheet(workbook, '职位表'));
   const cards = buildCards(requireSheet(workbook, '道具卡升级'));
   const cardCatalog = buildCardCatalog(requireSheet(workbook, '道具卡大全'));
   const wheel = buildWheel(requireSheet(workbook, '大转盘概率'));
@@ -1469,6 +1512,9 @@ async function main() {
   console.log(
     `  活跃奖励 ${rewardGroups.length} 组 / ${output.meta.counts.rewardMembers} 人` +
       (latestGroup ? `（最新 ${latestGroup.year ?? '?'} 年 ${latestGroup.weekLabel} · ${latestGroup.members.length} 人）` : ''),
+  );
+  console.log(
+    `  职位表 ${leaders.total} 条（组长 ${leaders.positionCounts.组长} · 副组长 ${leaders.positionCounts.副组长}）`,
   );
   console.log(
     `  副组长 ${leaders.current.length} 人在任 / 共 ${leaders.history.length} 条任职记录`,

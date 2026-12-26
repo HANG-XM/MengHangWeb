@@ -7,7 +7,7 @@
     "keyLengthBits": 256,
     "encoding": "base64url"
   },
-  "generatedAt": "2026-12-26T07:27:09.809Z",
+  "generatedAt": "2026-12-26T07:59:15.726Z",
   "members": [
     {
       "idKey": "hpOueE5aDvplc3nyuAmiHNv04zBUzEsE7DN3LBt_7lI",
@@ -506,6 +506,30 @@
           "periodLabel": "2026年 · 第52周",
           "title": "活跃奖励",
           "detail": "快乐水*1",
+          "familyWeekly": null,
+          "familyMonthly": null
+        }
+      ]
+    },
+    {
+      "idKey": "uF2Qaub6oJ1D59HUWXBMnCN9U-MqvH6g7y1EXBz3Ibw",
+      "idMasked": "399**524",
+      "name": "じòぴé软°",
+      "aliases": [],
+      "summary": {
+        "statusLabel": "在任组长",
+        "rewardCount": 0,
+        "deputyTermCount": 1,
+        "firstRecordDate": null,
+        "lastRecordDate": null
+      },
+      "timeline": [
+        {
+          "type": "deputy-start",
+          "sortDate": null,
+          "periodLabel": "日期待核对",
+          "title": "担任组长",
+          "detail": "在任",
           "familyWeekly": null,
           "familyMonthly": null
         }
