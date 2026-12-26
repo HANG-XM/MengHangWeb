@@ -108,6 +108,17 @@ export function spendPoints(wallet, cost) {
   return { wallet: { ...wallet, balance: wallet.balance - cost, spent: wallet.spent + cost }, ok: true };
 }
 
+/**
+ * 中奖点券入账：返回新 wallet，余额完整累加（不截断到领取上限），spent 与 lastClaimAt 不变。
+ * 金额非法时返回副本，不产生 NaN。
+ */
+export function creditPoints(wallet, amount) {
+  if (!wallet || typeof wallet !== 'object') return wallet;
+  if (typeof wallet.balance !== 'number' || !Number.isFinite(wallet.balance)) return { ...wallet };
+  if (typeof amount !== 'number' || !Number.isFinite(amount) || amount < 0) return { ...wallet };
+  return { ...wallet, balance: wallet.balance + amount };
+}
+
 /* -------------------------------- 幸运币计算 ------------------------------- */
 
 /** A. 按抽数计算 */

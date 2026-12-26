@@ -44,14 +44,23 @@ function normalizeRandom(value) {
 
 /**
  * Fisher–Yates 不放回抽取。
- * count 非正整数、超过参与人数或名单为空时返回 null；不修改传入数组。
+ * 先按首次出现顺序对 participants 去重（防止纯函数被直接传入重复数组时抽出同名中奖者），
+ * 去重后人数不足或 count 非法时返回 null；不修改传入数组。
  */
 export function drawUniqueWinners(participants, count, randomFn = defaultRandom) {
   if (!Array.isArray(participants)) return null;
   if (!Number.isInteger(count) || count <= 0) return null;
-  if (participants.length === 0 || count > participants.length) return null;
 
-  const pool = participants.slice();
+  const unique = [];
+  const seen = new Set();
+  for (const name of participants) {
+    if (typeof name !== 'string' || name.length === 0 || seen.has(name)) continue;
+    seen.add(name);
+    unique.push(name);
+  }
+  if (unique.length === 0 || count > unique.length) return null;
+
+  const pool = unique.slice();
   const winners = [];
   for (let i = 0; i < count; i += 1) {
     const remaining = pool.length - i;

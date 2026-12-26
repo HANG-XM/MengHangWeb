@@ -1,8 +1,19 @@
 ---
+import { siteConfig } from '../data/site.config';
 ---
 
 <footer class="site-footer">
   <div class="page footer-inner">
     <p>数据如有出入以家族管理团队说明为准。</p>
+    <a
+      class="footer-link"
+      href={siteConfig.qqGroup.url}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label={`加入QQ群：${siteConfig.qqGroup.name}（新窗口打开）`}
+    >
+      QQ群 · {siteConfig.qqGroup.name}
+      <span class="footer-link-mark" aria-hidden="true">↗</span>
+    </a>
   </div>
 </footer>

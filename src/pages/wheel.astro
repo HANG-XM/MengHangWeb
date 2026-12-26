@@ -238,6 +238,7 @@ const hitText = wheel.luckyCoinHitPercent.toFixed(2);
       claimCooldownRemaining,
       claimPoints,
       createWallet,
+      creditPoints,
       poolValueAt,
       prizePoints,
       secureRandom,
@@ -343,7 +344,7 @@ const hitText = wheel.luckyCoinHitPercent.toFixed(2);
       recordsNode.replaceChildren(
         ...records.map((record) => {
           const li = document.createElement('li');
-          li.className = 'record-item';
+          li.className = record.points !== null ? 'record-item is-pool-prize' : 'record-item';
           const time = document.createElement('span');
           time.className = 'mono record-time';
           time.textContent = record.time;
@@ -444,6 +445,12 @@ const hitText = wheel.luckyCoinHitPercent.toFixed(2);
             await spin(index, total === 1 ? 2500 : 850);
           }
           const entry = settleDraw(index, poolAtDraw);
+          if (entry.points !== null) {
+            // 百分比奖池点券直接入账：余额与记录金额保持一致，spent 只记消费
+            wallet = creditPoints(wallet, entry.points);
+            saveWallet();
+            renderWallet();
+          }
           pushRecord(entry);
           setStatus(entryText(i, total, entry));
           if (!cancelRequested && i < total) await wait(160);
@@ -908,6 +915,18 @@ const hitText = wheel.luckyCoinHitPercent.toFixed(2);
 
   .wheel-page .record-points {
     font-size: 0.74rem;
+    color: var(--gold-text);
+  }
+
+  .wheel-page .record-item.is-pool-prize {
+    margin-inline: -10px;
+    padding-inline: 10px;
+    border-left: 2px solid var(--gold);
+    background: var(--gold-soft);
+  }
+
+  .wheel-page .record-item.is-pool-prize .record-points {
+    font-weight: 600;
     color: var(--gold-text);
   }
 

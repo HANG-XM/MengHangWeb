@@ -506,6 +506,27 @@ svg {
   line-height: 1.7;
 }
 
+.footer-link {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  color: var(--text-dim);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid transparent;
+}
+
+.footer-link:hover,
+.footer-link:focus-visible {
+  color: var(--gold-text);
+  border-bottom-color: var(--gold);
+}
+
+.footer-link-mark {
+  font-size: 0.9em;
+  color: inherit;
+}
+
 /* -------------------------------- 按钮 ------------------------------- */
 
 .btn {

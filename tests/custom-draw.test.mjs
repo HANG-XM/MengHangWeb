@@ -70,6 +70,19 @@ test('drawUniqueWinners：非法人数返回 null', () => {
   assert.equal(drawUniqueWinners(null, 1), null);
 });
 
+test('drawUniqueWinners：直接传入重复名单也不会抽出重复中奖者', () => {
+  const duplicated = ['甲', '甲', '乙', '乙', '丙', '甲'];
+  const winners = drawUniqueWinners(duplicated, 3);
+  assert.ok(winners);
+  assert.equal(new Set(winners).size, 3);
+  assert.deepEqual([...winners].sort(), ['丙', '乙', '甲'].sort());
+  // 去重后人数不足时返回 null
+  assert.equal(drawUniqueWinners(['甲', '甲'], 2), null);
+  assert.deepEqual(drawUniqueWinners(['甲', '甲'], 1, () => 0), ['甲']);
+  // 传入数组不被修改
+  assert.deepEqual(duplicated, ['甲', '甲', '乙', '乙', '丙', '甲']);
+});
+
 test('drawUniqueWinners：全部抽出时等于名单本身（顺序可变但不重复）', () => {
   const participants = ['甲', '乙', '丙', '丁'];
   const winners = drawUniqueWinners(participants, 4, fixed([0.2, 0.7, 0.4, 0.9]));

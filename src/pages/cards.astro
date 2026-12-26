@@ -52,9 +52,15 @@ const defaultCost = costModel[defaultKindIndex]
   : null;
 const defaultKindName = costModel[defaultKindIndex]?.name ?? '—';
 const defaultRange = defaultCost
-  ? `${defaultKindName} · ${defaultCurrentLevel}级 → ${defaultTargetLevel}级 · 统计 ${
-      defaultCost.includedLevels[0]
-    }${defaultCost.steps > 1 ? `～${defaultCost.includedLevels[defaultCost.includedLevels.length - 1]}` : ''} 级`
+  ? defaultCost.includedLevels.length === 0
+    ? `${defaultKindName} · ${defaultCurrentLevel}级 → ${defaultTargetLevel}级 · 当前区间等级数据待核对`
+    : `${defaultKindName} · ${defaultCurrentLevel}级 → ${defaultTargetLevel}级 · 统计 ${
+        defaultCost.includedLevels[0]
+      }${
+        defaultCost.steps > 1
+          ? `～${defaultCost.includedLevels[defaultCost.includedLevels.length - 1]}`
+          : ''
+      } 级`
   : '';
 
 const catalogTotal = cardCatalog.reduce((sum, group) => sum + group.cards.length, 0);
@@ -337,12 +343,17 @@ const catalogTotal = cardCatalog.reduce((sum, group) => sum + group.cards.length
           : formatter.format(cost.totalCoins);
     }
     if (rangeOut) {
-      const first = cost.includedLevels[0];
-      const last = cost.includedLevels[cost.includedLevels.length - 1];
-      const span = cost.steps > 1 ? `${first}～${last}` : String(first);
-      rangeOut.textContent = `${kind.name} · ${current}级 → ${target}级 · 统计 ${span} 级${
-        cost.hasMissingCost ? ' · 部分等级消耗待核对' : ''
-      }`;
+      const rangeLabel = `${kind.name} · ${current}级 → ${target}级 · `;
+      if (cost.includedLevels.length === 0) {
+        rangeOut.textContent = `${rangeLabel}当前区间等级数据待核对`;
+      } else {
+        const first = cost.includedLevels[0];
+        const last = cost.includedLevels[cost.includedLevels.length - 1];
+        const span = cost.steps > 1 ? `${first}～${last}` : String(first);
+        rangeOut.textContent = `${rangeLabel}统计 ${span} 级${
+          cost.hasMissingCost ? ' · 部分等级消耗待核对' : ''
+        }`;
+      }
     }
   }
 

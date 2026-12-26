@@ -1,0 +1,320 @@
+/**
+ * 自定义抽奖过程视频：本地用 Canvas 2D + MediaRecorder 生成，不上传、不依赖第三方库。
+ * 本文件只负责“选格式、算时长、画帧”，录制与下载由页面完成；纯函数部分可被 node:test 直接导入。
+ */
+import { buildReelSequence } from './custom-draw.mjs';
+
+export const VIDEO_WIDTH = 1280;
+export const VIDEO_HEIGHT = 720;
+export const VIDEO_FPS = 30;
+
+/** 按优先级尝试的容器/编码，MP4 优先，WebM 回退 */
+export const VIDEO_MIME_CANDIDATES = [
+  'video/mp4;codecs=avc1.42E01E',
+  'video/mp4',
+  'video/webm;codecs=vp9',
+  'video/webm;codecs=vp8',
+  'video/webm',
+];
+
+/** 选出当前浏览器支持的 MIME；都不支持返回 null */
+export function pickVideoMimeType(isSupported) {
+  const check =
+    typeof isSupported === 'function'
+      ? isSupported
+      : (mime) => {
+          const recorder = globalThis.MediaRecorder;
+          return Boolean(
+            recorder &&
+              typeof recorder.isTypeSupported === 'function' &&
+              recorder.isTypeSupported(mime),
+          );
+        };
+  for (const mime of VIDEO_MIME_CANDIDATES) {
+    try {
+      if (check(mime)) return mime;
+    } catch {
+      /* 单个格式探测失败不影响其它候选 */
+    }
+  }
+  return null;
+}
+
+export function videoExtensionFor(mime) {
+  return typeof mime === 'string' && mime.includes('mp4') ? 'mp4' : 'webm';
+}
+
+/** 片头 0.8s + 签条滚动至 3.2s + 每位 0.4s + 片尾停留 1.2s */
+export function drawVideoDurationMs(winnerCount) {
+  const count = Number.isInteger(winnerCount) && winnerCount > 0 ? winnerCount : 1;
+  return 3200 + 400 * count + 1200;
+}
+
+export function videoFileName(mime, date = new Date()) {
+  const pad = (value) => String(value).padStart(2, '0');
+  const stamp =
+    `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}` +
+    `-${pad(date.getHours())}${pad(date.getMinutes())}${pad(date.getSeconds())}`;
+  return `mengHang-draw-${stamp}.${videoExtensionFor(mime)}`;
+}
+
+export function buildVideoSequence(participants, firstWinner) {
+  return buildReelSequence(participants, firstWinner, 40);
+}
+
+/* --------------------------------- 绘制常量 -------------------------------- */
+
+const SERIF = '"Songti SC","STSong","SimSun","Source Han Serif SC","Noto Serif CJK SC",Georgia,serif';
+const SANS = '"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif';
+const MONO = 'ui-monospace,"SFMono-Regular","Cascadia Mono","Segoe UI Mono",monospace';
+
+const COLOR = {
+  bg: '#070b14',
+  surface: '#0e1626',
+  surfaceSoft: 'rgba(242,181,68,0.06)',
+  border: 'rgba(148,163,184,0.18)',
+  borderStrong: 'rgba(148,163,184,0.34)',
+  text: '#f4f7fb',
+  dim: '#94a3b8',
+  faint: '#8a98b2',
+  gold: '#f2b544',
+};
+
+const INTRO_MS = 800;
+const REEL_END_MS = 3200;
+const REVEAL_STEP_MS = 400;
+const CARD_REVEAL_MS = 300;
+const REEL_ROWS = 5;
+const REEL_ROW_H = 72;
+const WINDOW_TOP = VIDEO_HEIGHT / 2 - (REEL_ROWS / 2) * REEL_ROW_H;
+const WINDOW_LEFT = 240;
+const WINDOW_WIDTH = VIDEO_WIDTH - WINDOW_LEFT * 2;
+
+const clamp01 = (value) => Math.min(1, Math.max(0, value));
+const easeOutCubic = (value) => 1 - (1 - clamp01(value)) ** 3;
+
+function setFont(ctx, size, family, weight = '400') {
+  ctx.font = `${weight} ${size}px ${family}`;
+}
+
+/** 超宽文本截断为「…」，避免长昵称越界 */
+function fitText(ctx, text, maxWidth) {
+  if (ctx.measureText(text).width <= maxWidth) return text;
+  const chars = [...text];
+  let cut = chars.length;
+  while (cut > 1 && ctx.measureText(`${chars.slice(0, cut).join('')}…`).width > maxWidth) {
+    cut -= 1;
+  }
+  return `${chars.slice(0, cut).join('')}…`;
+}
+
+function paintBackground(ctx) {
+  ctx.fillStyle = COLOR.bg;
+  ctx.fillRect(0, 0, VIDEO_WIDTH, VIDEO_HEIGHT);
+
+  ctx.strokeStyle = 'rgba(148,163,184,0.055)';
+  ctx.lineWidth = 1;
+  for (let x = 80; x < VIDEO_WIDTH; x += 80) {
+    ctx.beginPath();
+    ctx.moveTo(x + 0.5, 0);
+    ctx.lineTo(x + 0.5, VIDEO_HEIGHT);
+    ctx.stroke();
+  }
+  for (let y = 80; y < VIDEO_HEIGHT; y += 80) {
+    ctx.beginPath();
+    ctx.moveTo(0, y + 0.5);
+    ctx.lineTo(VIDEO_WIDTH, y + 0.5);
+    ctx.stroke();
+  }
+}
+
+function paintHeader(ctx, participantCount, winnerCount) {
+  ctx.textAlign = 'left';
+  ctx.fillStyle = COLOR.text;
+  setFont(ctx, 26, SERIF, '400');
+  ctx.fillText('梦杭家族 · 自定义抽奖', 80, 74);
+
+  ctx.textAlign = 'right';
+  ctx.fillStyle = COLOR.faint;
+  setFont(ctx, 20, SANS, '400');
+  ctx.fillText(`参与 ${participantCount} 人 · 抽取 ${winnerCount} 位`, VIDEO_WIDTH - 80, 74);
+
+  ctx.strokeStyle = COLOR.border;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(80, 100.5);
+  ctx.lineTo(VIDEO_WIDTH - 80, 100.5);
+  ctx.stroke();
+}
+
+function paintIntro(ctx, participantCount, winnerCount) {
+  ctx.textAlign = 'center';
+
+  ctx.fillStyle = COLOR.text;
+  setFont(ctx, 66, SERIF, '400');
+  ctx.fillText('梦杭家族', VIDEO_WIDTH / 2, 318);
+
+  ctx.fillStyle = COLOR.gold;
+  setFont(ctx, 24, SANS, '400');
+  ctx.fillText('自 定 义 抽 奖', VIDEO_WIDTH / 2, 372);
+
+  ctx.fillStyle = COLOR.dim;
+  setFont(ctx, 22, SANS, '400');
+  ctx.fillText(`参与 ${participantCount} 人 · 抽取 ${winnerCount} 位`, VIDEO_WIDTH / 2, 424);
+
+  ctx.strokeStyle = COLOR.borderStrong;
+  ctx.beginPath();
+  ctx.moveTo(VIDEO_WIDTH / 2 - 120, 456.5);
+  ctx.lineTo(VIDEO_WIDTH / 2 + 120, 456.5);
+  ctx.stroke();
+}
+
+function paintReel(ctx, sequence, winnerIndex, progress) {
+  const offset = easeOutCubic(progress) * winnerIndex * REEL_ROW_H;
+
+  ctx.fillStyle = COLOR.surface;
+  ctx.fillRect(WINDOW_LEFT, WINDOW_TOP, WINDOW_WIDTH, REEL_ROWS * REEL_ROW_H);
+
+  // 中间中奖位：淡金色底 + 上下金色指示线
+  ctx.fillStyle = COLOR.surfaceSoft;
+  ctx.fillRect(WINDOW_LEFT, WINDOW_TOP + 2 * REEL_ROW_H, WINDOW_WIDTH, REEL_ROW_H);
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(WINDOW_LEFT, WINDOW_TOP, WINDOW_WIDTH, REEL_ROWS * REEL_ROW_H);
+  ctx.clip();
+
+  ctx.textAlign = 'center';
+  setFont(ctx, 30, SERIF, '400');
+  const base = Math.floor(offset / REEL_ROW_H);
+  const frac = offset - base * REEL_ROW_H;
+  for (let slot = 0; slot < REEL_ROWS; slot += 1) {
+    const index = base - 2 + slot;
+    if (index < 0 || index >= sequence.length) continue;
+    const top = WINDOW_TOP + slot * REEL_ROW_H - frac;
+    ctx.fillStyle = slot === 2 ? COLOR.text : COLOR.dim;
+    ctx.fillText(
+      fitText(ctx, sequence[index], WINDOW_WIDTH - 80),
+      WINDOW_LEFT + WINDOW_WIDTH / 2,
+      top + REEL_ROW_H / 2 + 11,
+    );
+  }
+  ctx.restore();
+
+  ctx.strokeStyle = COLOR.border;
+  ctx.lineWidth = 1;
+  for (let row = 0; row <= REEL_ROWS; row += 1) {
+    const y = WINDOW_TOP + row * REEL_ROW_H + 0.5;
+    ctx.beginPath();
+    ctx.moveTo(WINDOW_LEFT, y);
+    ctx.lineTo(WINDOW_LEFT + WINDOW_WIDTH, y);
+    ctx.stroke();
+  }
+
+  ctx.strokeStyle = COLOR.gold;
+  for (const row of [2, 3]) {
+    const y = WINDOW_TOP + row * REEL_ROW_H + 0.5;
+    ctx.beginPath();
+    ctx.moveTo(WINDOW_LEFT, y);
+    ctx.lineTo(WINDOW_LEFT + WINDOW_WIDTH, y);
+    ctx.stroke();
+  }
+
+  ctx.textAlign = 'center';
+  ctx.fillStyle = COLOR.gold;
+  setFont(ctx, 20, SANS, '400');
+  ctx.fillText('抽签中…', VIDEO_WIDTH / 2, WINDOW_TOP + REEL_ROWS * REEL_ROW_H + 54);
+}
+
+function paintWinners(ctx, winners, timeMs) {
+  ctx.textAlign = 'left';
+  ctx.fillStyle = COLOR.text;
+  setFont(ctx, 26, SERIF, '400');
+  ctx.fillText('梦杭家族 · 自定义抽奖', 80, 74);
+  ctx.textAlign = 'right';
+  ctx.fillStyle = COLOR.faint;
+  setFont(ctx, 20, SANS, '400');
+  ctx.fillText(`共 ${winners.length} 位中奖`, VIDEO_WIDTH - 80, 74);
+
+  ctx.strokeStyle = COLOR.border;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(80, 100.5);
+  ctx.lineTo(VIDEO_WIDTH - 80, 100.5);
+  ctx.stroke();
+
+  const count = winners.length;
+  const columns = count > 5 ? 2 : 1;
+  const rows = Math.ceil(count / columns);
+  const gapX = 56;
+  const areaTop = 190;
+  const areaBottom = 610;
+  const columnWidth = (WINDOW_WIDTH + 80 - gapX * (columns - 1)) / columns;
+  const rowHeight = Math.min(96, (areaBottom - areaTop) / Math.max(rows, 1));
+  const nameSize = columns === 1 ? (rows > 6 ? 30 : 34) : 28;
+  const left = 80;
+
+  ctx.textAlign = 'left';
+  for (let index = 0; index < count; index += 1) {
+    const appearAt = REEL_END_MS + index * REVEAL_STEP_MS;
+    if (timeMs < appearAt) continue;
+    const progress = clamp01((timeMs - appearAt) / CARD_REVEAL_MS);
+    const eased = easeOutCubic(progress);
+    const column = index % columns;
+    const row = Math.floor(index / columns);
+    const x = left + column * (columnWidth + gapX);
+    const y = areaTop + row * rowHeight;
+    const shift = (1 - eased) * 18;
+
+    ctx.save();
+    ctx.globalAlpha = eased;
+
+    ctx.fillStyle = COLOR.gold;
+    setFont(ctx, 20, MONO, '400');
+    ctx.fillText(String(index + 1).padStart(2, '0'), x, y + rowHeight / 2 + shift);
+
+    ctx.fillStyle = COLOR.text;
+    setFont(ctx, nameSize, SERIF, '400');
+    const nameX = x + 58;
+    ctx.fillText(fitText(ctx, winners[index], columnWidth - 80), nameX, y + rowHeight / 2 + 10 + shift);
+
+    ctx.strokeStyle = COLOR.border;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(x, y + rowHeight - 0.5 + shift);
+    ctx.lineTo(x + columnWidth, y + rowHeight - 0.5 + shift);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  const finished = REEL_END_MS + count * REVEAL_STEP_MS;
+  if (timeMs >= finished) {
+    ctx.textAlign = 'center';
+    ctx.fillStyle = COLOR.faint;
+    setFont(ctx, 18, SANS, '400');
+    ctx.fillText('梦杭家族 · 自定义抽奖', VIDEO_WIDTH / 2, VIDEO_HEIGHT - 54);
+  }
+}
+
+/**
+ * 绘制视频的某一帧。
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {{ sequence: string[], winnerIndex: number, participantCount: number,
+ *   winners: string[], timeMs: number }} frame
+ */
+export function drawVideoFrame(ctx, frame) {
+  const { sequence, winnerIndex, participantCount, winners, timeMs } = frame;
+  paintBackground(ctx);
+
+  if (timeMs < INTRO_MS) {
+    paintIntro(ctx, participantCount, winners.length);
+    return;
+  }
+  if (timeMs < REEL_END_MS) {
+    paintHeader(ctx, participantCount, winners.length);
+    paintReel(ctx, sequence, winnerIndex, (timeMs - INTRO_MS) / (REEL_END_MS - INTRO_MS));
+    return;
+  }
+  paintWinners(ctx, winners, timeMs);
+}

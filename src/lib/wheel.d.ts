@@ -37,6 +37,8 @@ export function claimPoints(
   now: number,
 ): { wallet: WheelWallet; ok: boolean; reason: ClaimReason };
 export function spendPoints(wallet: WheelWallet, cost: number): { wallet: WheelWallet; ok: boolean };
+/** 中奖入账：余额完整累加、spent 不变；金额非法时返回原值副本 */
+export function creditPoints(wallet: WheelWallet, amount: number): WheelWallet;
 
 export function calcByDraws(
   draws: number,

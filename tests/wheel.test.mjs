@@ -11,6 +11,7 @@ import {
   claimCooldownRemaining,
   claimPoints,
   createWallet,
+  creditPoints,
   normalizeWeights,
   poolPercentOf,
   poolValueAt,
@@ -138,6 +139,39 @@ test('钱包：单抽扣 300、十连扣 3000，余额不足不扣', () => {
   assert.equal(enough.ok, true);
   assert.equal(enough.wallet.balance, 0);
   assert.equal(enough.wallet.spent, 3000);
+});
+
+test('钱包：中奖点券完整入账，不改变 spent 与冷却起点', () => {
+  const wallet = { balance: 3000, lastClaimAt: 1234, spent: 600 };
+  const credited = creditPoints(wallet, 60000);
+  assert.equal(credited.balance, 63000);
+  assert.equal(credited.spent, 600);
+  assert.equal(credited.lastClaimAt, 1234);
+  // 不修改传入对象
+  assert.equal(wallet.balance, 3000);
+
+  // 多次累加正常
+  let runningWallet = createWallet();
+  runningWallet = creditPoints(runningWallet, 1000);
+  runningWallet = creditPoints(runningWallet, 2500);
+  assert.equal(runningWallet.balance, 6500);
+  assert.equal(runningWallet.spent, 0);
+
+  // 中奖入账不受领取上限截断
+  const overCap = creditPoints({ balance: 990000, lastClaimAt: 0, spent: 0 }, 60000);
+  assert.equal(overCap.balance, 1050000);
+  assert.equal(claimPoints(overCap, 10_000_000).reason, 'cap');
+});
+
+test('钱包：非法入账金额不产生 NaN', () => {
+  const wallet = { balance: 3000, lastClaimAt: 0, spent: 300 };
+  for (const amount of [Number.NaN, Infinity, -100, null, undefined, '600']) {
+    const next = creditPoints(wallet, amount);
+    assert.equal(next.balance, 3000, `金额 ${String(amount)} 不应改变余额`);
+    assert.equal(Number.isFinite(next.balance), true);
+    assert.equal(next.spent, 300);
+  }
+  assert.equal(creditPoints(null, 100), null);
 });
 
 /* --------------------------------- 计算器 -------------------------------- */

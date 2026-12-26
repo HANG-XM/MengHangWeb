@@ -69,6 +69,22 @@ npm run dev
 - 名单与结果只存在于当前页面内存：不写 `localStorage` / `sessionStorage` / URL，不打印控制台，也不发起任何网络请求，刷新即清空；
 - 逻辑放在 `src/lib/custom-draw.mjs`（`parseNicknames` / `drawUniqueWinners` / `buildReelSequence`），页面与测试共用同一实现。
 
+### 抽奖过程视频
+
+- 页面的「下载抽奖过程视频」按钮用最近一次抽奖结果重放生成 1280×720 / 30fps / 无声的本地视频，流程为 Canvas 2D 逐帧绘制 → `canvas.captureStream(30)` → `MediaRecorder` → 临时 `<a download>`；
+- 格式按 `MediaRecorder.isTypeSupported()` 依次尝试 `video/mp4;codecs=avc1.42E01E` → `video/mp4` → `video/webm;codecs=vp9` → `video/webm;codecs=vp8` → `video/webm`，文件名 `mengHang-draw-YYYYMMDD-HHmmss.mp4` / `.webm`；
+- 浏览器不支持 `captureStream` / `MediaRecorder` / 任一格式时提示「当前浏览器不支持视频导出，请使用 Chrome / Edge」，不抛未捕获异常；生成中按钮显示「视频生成中…」，结束（成功或失败）后恢复，不会锁死；
+- 视频全在浏览器本地生成并下载，不上传、不写服务器、不请求屏幕共享权限；绘制与时长逻辑在 `src/lib/draw-video.mjs`。
+
+## 大转盘
+
+`/wheel` 的点券钱包规则：
+
+- 单抽 300、十连 3000 只计入 `spent`；抽中百分比奖池奖品（如 `20%奖池点券`）时，按该抽开始时显示的卡池值算出金额并立即入账 `balance`，记录与实际余额一致；
+- 中奖入账不截断余额，`1,000,000` 仍是「领取点券」按钮的上限规则（达到上限后按钮禁用并显示「已达上限」）；
+- 卡池不被中奖扣减；本次模拟记录里中奖入账条目带金色高亮与左侧强调线，普通奖品条目保持原样；
+- 钱包逻辑在 `src/lib/wheel.mjs`（`creditPoints` / `spendPoints` / `claimPoints`）。
+
 ## 脚本
 
 | 命令 | 说明 |
@@ -115,8 +131,9 @@ tests/wheel.test.mjs         大转盘纯逻辑（卡池、权重、钱包、计
 tests/wheel-data.test.mjs    大转盘概率解析与生成数据校验
 tests/card-upgrade.test.mjs  卡牌升级计算纯逻辑（区间口径、非法区间、缺失数值与缺失等级）
 tests/custom-draw.test.mjs   自定义抽奖纯逻辑（名单解析、不放回抽取、签条序列）
+tests/draw-video.test.mjs    抽奖视频纯逻辑（格式优先级、时长、文件名、滚动序列）
 .github/workflows/static.yml GitHub Pages 构建与发布
-src/data/site.config.ts      站点配置（站名、描述、siteUrl）
+src/data/site.config.ts      站点配置（站名、描述、siteUrl、页脚 QQ 群 qqGroup）
 src/data/clan.generated.json 构建产物，需提交给 CI 使用
 src/data/member-index.generated.json 成员检索索引（仅 idKey + idMasked），同样需提交
 src/lib/                     类型、数据读取辅助、等级范围计算、withBase、内联 JSON 转义
@@ -130,9 +147,15 @@ src/pages/draw.astro         自定义抽奖页（名单解析、签条滚动、
 src/lib/wheel.mjs            大转盘纯逻辑（卡池、权重抽取、钱包、计算器）
 src/lib/card-upgrade.mjs     卡牌升级纯逻辑（sumUpgradeCost，页面与测试共用）
 src/lib/custom-draw.mjs      自定义抽奖纯逻辑（名单解析、Fisher–Yates 抽取、滚动序列）
+src/lib/draw-video.mjs       抽奖视频纯逻辑（MIME 选择、时长与文件名、Canvas 逐帧绘制）
 src/styles/global.css        设计 token（深色 + 浅色）与通用样式
 public/                      favicon 与 robots.txt（robots 随产物发布到子路径）
 ```
+
+## 页脚
+
+- 全站页脚固定显示 QQ 群入口「梦杭家族群」，指向 <https://qm.qq.com/q/t0Hpg5rsDC>，新窗口打开并带 `rel="noopener noreferrer"`；
+- 群名与链接统一来自 `src/data/site.config.ts` 的 `qqGroup`，组件内不写死。
 
 ## 主题与可访问性
 
