@@ -85,14 +85,6 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     parseNicknames,
     splitNicknames,
   } from '../lib/custom-draw.mjs';
-  import {
-    VIDEO_HEIGHT,
-    VIDEO_WIDTH,
-    createVideoRecorder,
-    drawVideoDurationMs,
-    drawVideoFrame,
-    videoFileName,
-  } from '../lib/draw-video.mjs';
 
   const ROW_HEIGHT = 48;
   const VISIBLE_ROWS = 5;
@@ -371,13 +363,16 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     setVideoStatus('正在生成视频…');
 
     const canvas = document.createElement('canvas');
-    canvas.width = VIDEO_WIDTH;
-    canvas.height = VIDEO_HEIGHT;
     const ctx = canvas.getContext('2d');
     let stream: MediaStream | null = null;
     let recorder: MediaRecorder | null = null;
 
     try {
+      // 视频模块按需加载：只有点击下载时才解析 Canvas / MediaRecorder 相关代码
+      const video = await import('../lib/draw-video.mjs');
+      canvas.width = video.VIDEO_WIDTH;
+      canvas.height = video.VIDEO_HEIGHT;
+
       const capture = (canvas as HTMLCanvasElement & {
         captureStream?: (fps?: number) => MediaStream;
       }).captureStream;
@@ -386,9 +381,9 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         return;
       }
 
-      const duration = drawVideoDurationMs(draw.winners.length);
+      const duration = video.drawVideoDurationMs(draw.winners.length);
       stream = capture.call(canvas, 30);
-      const created = createVideoRecorder(stream);
+      const created = video.createVideoRecorder(stream);
       if (!created) {
         setVideoStatus('当前浏览器不支持视频导出，请使用 Chrome / Edge');
         return;
@@ -409,7 +404,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       await new Promise<void>((resolve) => {
         const tick = () => {
           const elapsed = performance.now() - startedAt;
-          drawVideoFrame(ctx, {
+          video.drawVideoFrame(ctx, {
             participants: draw.participants,
             winners: draw.winners,
             timeMs: elapsed,
@@ -436,7 +431,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = videoFileName(created.mime);
+      link.download = video.videoFileName(created.mime);
       document.body.append(link);
       link.click();
       link.remove();

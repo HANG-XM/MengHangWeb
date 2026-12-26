@@ -76,7 +76,7 @@ npm run dev
 - 页面的「下载抽奖过程视频」按钮用最近一次抽奖结果逐位重放生成 1280×720 / 30fps / 无声的本地视频：片头 0.8s → 每位 1.0s（700ms 签条滚动 + 300ms 揭晓，已揭晓者累积显示）→ 片尾停留 1.2s，总时长 `2.0s + 1.0s × 中奖人数`；流程为 Canvas 2D 逐帧绘制 → `canvas.captureStream(30)` → `MediaRecorder` → 临时 `<a download>`；
 - 格式按优先级先查 `MediaRecorder.isTypeSupported()`，再实际 `new MediaRecorder()` 逐一尝试 `video/mp4;codecs=avc1.42E01E` → `video/mp4` → `video/webm;codecs=vp9` → `video/webm;codecs=vp8` → `video/webm`，构造失败自动回退到下一个候选，全部失败才提示不支持；文件名 `mengHang-draw-YYYYMMDD-HHmmss.mp4` / `.webm` 与实际成功容器一致；
 - 浏览器不支持 `captureStream` / `MediaRecorder` / 任一格式时提示「当前浏览器不支持视频导出，请使用 Chrome / Edge」，不抛未捕获异常；生成期间名单、人数、开始抽奖与下载按钮全部禁用并显示「视频生成中…」，结束（成功或失败）后在 `finally` 恢复；
-- 视频全在浏览器本地生成并下载，不上传、不写服务器、不请求屏幕共享权限；绘制与时长逻辑在 `src/lib/draw-video.mjs`。
+- 视频全在浏览器本地生成并下载，不上传、不写服务器、不请求屏幕共享权限；绘制与时长逻辑在 `src/lib/draw-video.mjs`，页面只在点击下载时动态加载该模块，首屏不下载视频实现代码。
 
 ## 大转盘
 
@@ -105,9 +105,9 @@ npm run dev
 
 `/search` 页按**完整成员 ID** 检索，输入只在本机参与校验：
 
-- 成员索引把「职位表」（组长 / 副组长）与「活跃奖励」按完整 ID 合并（不按昵称合并），同 ID 多昵称时主名取最近记录，其余进 `aliases`；
+- 成员索引把「职位表」（组长 / 副组长）与「活跃奖励」按完整 ID 合并（不按昵称合并），同 ID 多昵称时主名取最近记录，其余进 `aliases`；职位事实统一用 `kind: 'position'`，时间线事件为 `position-start` / `position-end`，任职段数为 `summary.positionTermCount`；
 - 状态标签由职位动态生成：在任时为「在任组长」「在任副组长」（同时兼任两个职位时用 `/` 连接、组长在前），只有历史职位时取最近一段显示「曾任组长」「曾任副组长」，只有活跃奖励时显示「活跃成员」；时间线标题对应「担任组长 / 卸任组长」「担任副组长 / 卸任副组长」；
-- 输入完整数字 ID、本机哈希校验通过但索引中没有该成员时，提示「潜在成员」；格式非法时仍提示「请输入完整数字 ID」，未检索时为占位提示；
+- 索引以 `?url` 方式作为独立静态资源发布，页面初始 HTML 不含成员数据；只有提交检索时才 `fetch` 并缓存同一份索引；输入完整数字 ID、本机哈希校验通过但索引中没有该成员时提示「潜在成员」，格式非法时提示「请输入完整数字 ID」，未检索时为占位提示；
 - ID 先做 NFKC 规范化，再用 **PBKDF2-HMAC-SHA256**（210000 次迭代，盐 `menghang-member-search-v1`，256 bit，无填充 base64url）派生 `idKey`，浏览器用 WebCrypto 计算同一结果后精确匹配；
 - 输入不进入 URL、`localStorage`、`sessionStorage`、控制台或任何提示文案，页面只展示 `idMasked`；
 - 静态站点的固有限制：哈希只能避免明文 ID 直接出现在页面与产物里，**无法抵抗拿到索引后的离线穷举**；若 ID 空间较小或需要严格保密，应改为后端鉴权检索。

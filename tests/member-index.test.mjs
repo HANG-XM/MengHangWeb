@@ -93,7 +93,7 @@ test('活跃奖励按 year + week 匹配，优先有效日期记录', () => {
 
 test('同一 ID 合并任职与奖励，按日期倒序，同日任职优先', () => {
   const facts = [
-    { id: '107608242', kind: 'deputy', name: '眙萝', status: '已卸任', isCurrent: false, startDate: '2026-05-10', endDate: '2026-12-10', tenureDays: 214, sourceRow: 12 },
+    { id: '107608242', kind: 'position', position: '副组长', name: '眙萝', status: '已卸任', isCurrent: false, startDate: '2026-05-10', endDate: '2026-12-10', tenureDays: 214, sourceRow: 12 },
     { id: '107608242', kind: 'reward', name: '眙萝', year: 2026, week: 49, weekLabel: '49周', reward: '快乐水*1', sourceRow: 40 },
   ];
 
@@ -103,14 +103,14 @@ test('同一 ID 合并任职与奖励，按日期倒序，同日任职优先', (
 
   assert.equal(member.idMasked, '107***242');
   assert.equal(member.summary.statusLabel, '曾任副组长');
-  assert.equal(member.summary.deputyTermCount, 1);
+  assert.equal(member.summary.positionTermCount, 1);
   assert.equal(member.summary.rewardCount, 1);
   assert.equal(member.summary.firstRecordDate, '2026-05-10');
   assert.equal(member.summary.lastRecordDate, '2026-12-10');
 
   assert.deepEqual(
     member.timeline.map((event) => event.type),
-    ['deputy-end', 'reward', 'deputy-start'],
+    ['position-end', 'reward', 'position-start'],
   );
   // 12-10 所在周与所在月
   assert.equal(member.timeline[0].familyWeekly.weekLabel, '第49周');
@@ -123,11 +123,11 @@ test('同一 ID 合并任职与奖励，按日期倒序，同日任职优先', (
 
 test('曾任成员的开始事件详情不是「卸任」', () => {
   const facts = [
-    { id: '188233985', kind: 'deputy', name: 'Ax50啊风', status: '卸任', isCurrent: false, startDate: '2026-04-12', endDate: '2026-05-03', tenureDays: 21, sourceRow: 16 },
+    { id: '188233985', kind: 'position', position: '副组长', name: 'Ax50啊风', status: '卸任', isCurrent: false, startDate: '2026-04-12', endDate: '2026-05-03', tenureDays: 21, sourceRow: 16 },
   ];
   const member = buildMemberIndex(facts, weekly, monthly).members[0];
-  const start = member.timeline.find((event) => event.type === 'deputy-start');
-  const end = member.timeline.find((event) => event.type === 'deputy-end');
+  const start = member.timeline.find((event) => event.type === 'position-start');
+  const end = member.timeline.find((event) => event.type === 'position-end');
 
   assert.equal(start.detail, '任职开始');
   assert.notEqual(start.detail, '卸任');
@@ -136,14 +136,14 @@ test('曾任成员的开始事件详情不是「卸任」', () => {
 
 test('同一天的事件：任职排在活跃奖励之前', () => {
   const facts = [
-    { id: '20367857', kind: 'deputy', name: 'TDZ阿蒙', status: '在任', isCurrent: true, startDate: '2026-12-14', endDate: null, tenureDays: null, sourceRow: 14 },
+    { id: '20367857', kind: 'position', position: '副组长', name: 'TDZ阿蒙', status: '在任', isCurrent: true, startDate: '2026-12-14', endDate: null, tenureDays: null, sourceRow: 14 },
     { id: '20367857', kind: 'reward', name: 'TDZ阿蒙', year: 2026, week: 50, weekLabel: '50周', reward: '快乐水*1', sourceRow: 41 },
   ];
 
   const member = buildMemberIndex(facts, weekly, monthly).members[0];
   assert.deepEqual(
     member.timeline.map((event) => event.type),
-    ['deputy-start', 'reward'],
+    ['position-start', 'reward'],
   );
   assert.equal(member.timeline[0].detail, '在任');
   assert.equal(member.timeline[1].sortDate, '2026-12-14');
@@ -164,7 +164,7 @@ test('无周次匹配的奖励排在最后且 sortDate 为 null', () => {
 
 test('同 ID 多昵称：主名取最近记录，其余进 aliases', () => {
   const facts = [
-    { id: '162000823', kind: 'deputy', name: '旧名', status: '已卸任', isCurrent: false, startDate: '2026-01-05', endDate: '2026-02-05', tenureDays: 31, sourceRow: 20 },
+    { id: '162000823', kind: 'position', position: '副组长', name: '旧名', status: '已卸任', isCurrent: false, startDate: '2026-01-05', endDate: '2026-02-05', tenureDays: 31, sourceRow: 20 },
     { id: '162000823', kind: 'reward', name: '新名', year: 2026, week: 49, weekLabel: '49周', reward: '快乐水*1', sourceRow: 42 },
   ];
 
@@ -177,18 +177,18 @@ test('仅有奖励或仅有任职的成员都能生成档案', () => {
   const index = buildMemberIndex(
     [
       { id: '238429001', kind: 'reward', name: '浪王者', year: 2026, week: 49, weekLabel: '49周', reward: '快乐水*1', sourceRow: 44 },
-      { id: '197000725', kind: 'deputy', name: '墨鸢', status: '在任', isCurrent: true, startDate: '2026-04-18', endDate: null, tenureDays: null, sourceRow: 15 },
+      { id: '197000725', kind: 'position', position: '副组长', name: '墨鸢', status: '在任', isCurrent: true, startDate: '2026-04-18', endDate: null, tenureDays: null, sourceRow: 15 },
     ],
     weekly,
     monthly,
   );
 
   const rewardOnly = index.members.find((item) => item.name === '浪王者');
-  const deputyOnly = index.members.find((item) => item.name === '墨鸢');
+  const positionOnly = index.members.find((item) => item.name === '墨鸢');
   assert.equal(rewardOnly.summary.statusLabel, '活跃成员');
-  assert.equal(rewardOnly.summary.deputyTermCount, 0);
-  assert.equal(deputyOnly.summary.statusLabel, '在任副组长');
-  assert.equal(deputyOnly.summary.rewardCount, 0);
+  assert.equal(rewardOnly.summary.positionTermCount, 0);
+  assert.equal(positionOnly.summary.statusLabel, '在任副组长');
+  assert.equal(positionOnly.summary.rewardCount, 0);
 });
 
 test('成员索引不含完整 ID 或明文字段', () => {
@@ -204,23 +204,21 @@ test('成员索引不含完整 ID 或明文字段', () => {
 
 /* -------------------------------- 职位区分 ------------------------------- */
 
-test('旧数据缺少 position 时按副组长处理', () => {
+test('职位事实缺少 position 时直接报错，不静默当成副组长', () => {
   const facts = [
-    { id: '197000725', kind: 'deputy', name: '墨鸢', status: '在任', isCurrent: true, startDate: '2026-04-18', endDate: null, tenureDays: null, sourceRow: 15 },
+    { id: '197000725', kind: 'position', name: '墨鸢', status: '在任', isCurrent: true, startDate: '2026-04-18', endDate: null, tenureDays: null, sourceRow: 15 },
   ];
-  const member = buildMemberIndex(facts, weekly, monthly).members[0];
-  assert.equal(member.summary.statusLabel, '在任副组长');
-  assert.equal(member.timeline[0].title, '担任副组长');
+  assert.throws(() => buildMemberIndex(facts, weekly, monthly), /缺少合法职位/);
 });
 
 test('在任组长：状态与时间线标题按职位生成', () => {
   const facts = [
-    { id: '20367857', kind: 'deputy', position: '组长', name: 'TDZ阿蒙', status: '在任', isCurrent: true, startDate: null, endDate: null, tenureDays: null, sourceRow: 3 },
+    { id: '20367857', kind: 'position', position: '组长', name: 'TDZ阿蒙', status: '在任', isCurrent: true, startDate: null, endDate: null, tenureDays: null, sourceRow: 3 },
   ];
   const member = buildMemberIndex(facts, weekly, monthly).members[0];
   assert.equal(member.summary.statusLabel, '在任组长');
-  assert.equal(member.summary.deputyTermCount, 1);
-  const start = member.timeline.find((event) => event.type === 'deputy-start');
+  assert.equal(member.summary.positionTermCount, 1);
+  const start = member.timeline.find((event) => event.type === 'position-start');
   assert.equal(start.title, '担任组长');
   assert.equal(start.periodLabel, '日期待核对');
   assert.equal(start.detail, '在任');
@@ -228,7 +226,7 @@ test('在任组长：状态与时间线标题按职位生成', () => {
 
 test('曾任组长：卸任后状态与时间线都显示组长', () => {
   const facts = [
-    { id: '188233985', kind: 'deputy', position: '组长', name: 'Ax50啊风', status: '卸任', isCurrent: false, startDate: '2026-04-12', endDate: '2026-05-03', tenureDays: 21, sourceRow: 16 },
+    { id: '188233985', kind: 'position', position: '组长', name: 'Ax50啊风', status: '卸任', isCurrent: false, startDate: '2026-04-12', endDate: '2026-05-03', tenureDays: 21, sourceRow: 16 },
   ];
   const member = buildMemberIndex(facts, weekly, monthly).members[0];
   assert.equal(member.summary.statusLabel, '曾任组长');
@@ -240,7 +238,7 @@ test('曾任组长：卸任后状态与时间线都显示组长', () => {
 
 test('同一 ID 既有活跃奖励又有在任组长时，状态仍为在任组长', () => {
   const facts = [
-    { id: '20367857', kind: 'deputy', position: '组长', name: 'TDZ阿蒙', status: '在任', isCurrent: true, startDate: '2026-12-14', endDate: null, tenureDays: null, sourceRow: 3 },
+    { id: '20367857', kind: 'position', position: '组长', name: 'TDZ阿蒙', status: '在任', isCurrent: true, startDate: '2026-12-14', endDate: null, tenureDays: null, sourceRow: 3 },
     { id: '20367857', kind: 'reward', name: 'TDZ阿蒙', year: 2026, week: 50, weekLabel: '50周', reward: '快乐水*1', sourceRow: 41 },
   ];
   const member = buildMemberIndex(facts, weekly, monthly).members[0];
@@ -251,18 +249,18 @@ test('同一 ID 既有活跃奖励又有在任组长时，状态仍为在任组�
 
 test('历史副组长 + 现任组长：状态取在任组长', () => {
   const facts = [
-    { id: '162000823', kind: 'deputy', position: '副组长', name: '旧任', status: '卸任', isCurrent: false, startDate: '2025-01-05', endDate: '2025-06-05', tenureDays: 151, sourceRow: 20 },
-    { id: '162000823', kind: 'deputy', position: '组长', name: '现任', status: '在任', isCurrent: true, startDate: '2026-02-01', endDate: null, tenureDays: null, sourceRow: 3 },
+    { id: '162000823', kind: 'position', position: '副组长', name: '旧任', status: '卸任', isCurrent: false, startDate: '2025-01-05', endDate: '2025-06-05', tenureDays: 151, sourceRow: 20 },
+    { id: '162000823', kind: 'position', position: '组长', name: '现任', status: '在任', isCurrent: true, startDate: '2026-02-01', endDate: null, tenureDays: null, sourceRow: 3 },
   ];
   const member = buildMemberIndex(facts, weekly, monthly).members[0];
   assert.equal(member.summary.statusLabel, '在任组长');
-  assert.equal(member.summary.deputyTermCount, 2);
+  assert.equal(member.summary.positionTermCount, 2);
 });
 
 test('同时担任组长与副组长时用 / 连接，组长在前', () => {
   const facts = [
-    { id: '107608242', kind: 'deputy', position: '副组长', name: '眙萝', status: '在任', isCurrent: true, startDate: '2026-01-01', endDate: null, tenureDays: null, sourceRow: 9 },
-    { id: '107608242', kind: 'deputy', position: '组长', name: '眙萝', status: '在任', isCurrent: true, startDate: '2026-03-01', endDate: null, tenureDays: null, sourceRow: 3 },
+    { id: '107608242', kind: 'position', position: '副组长', name: '眙萝', status: '在任', isCurrent: true, startDate: '2026-01-01', endDate: null, tenureDays: null, sourceRow: 9 },
+    { id: '107608242', kind: 'position', position: '组长', name: '眙萝', status: '在任', isCurrent: true, startDate: '2026-03-01', endDate: null, tenureDays: null, sourceRow: 3 },
   ];
   const member = buildMemberIndex(facts, weekly, monthly).members[0];
   assert.equal(member.summary.statusLabel, '在任组长/副组长');
@@ -270,8 +268,8 @@ test('同时担任组长与副组长时用 / 连接，组长在前', () => {
 
 test('只有历史职位时取最近一段职位，且不会出现「潜在成员」状态', () => {
   const facts = [
-    { id: '162000823', kind: 'deputy', position: '组长', name: '甲', status: '卸任', isCurrent: false, startDate: '2025-01-05', endDate: '2025-06-05', tenureDays: 151, sourceRow: 4 },
-    { id: '162000823', kind: 'deputy', position: '副组长', name: '甲', status: '卸任', isCurrent: false, startDate: '2026-01-05', endDate: '2026-02-05', tenureDays: 31, sourceRow: 12 },
+    { id: '162000823', kind: 'position', position: '组长', name: '甲', status: '卸任', isCurrent: false, startDate: '2025-01-05', endDate: '2025-06-05', tenureDays: 151, sourceRow: 4 },
+    { id: '162000823', kind: 'position', position: '副组长', name: '甲', status: '卸任', isCurrent: false, startDate: '2026-01-05', endDate: '2026-02-05', tenureDays: 31, sourceRow: 12 },
     { id: '238429001', kind: 'reward', name: '乙', year: 2026, week: 49, weekLabel: '49周', reward: '快乐水*1', sourceRow: 44 },
   ];
   const index = buildMemberIndex(facts, weekly, monthly);

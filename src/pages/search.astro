@@ -1,9 +1,6 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
-import memberIndex from '../data/member-index.generated.json';
-import { toInlineJson } from '../lib/inline-json.mjs';
-
-const indexJson = toInlineJson(memberIndex);
+import memberIndexUrl from '../data/member-index.generated.json?url';
 ---
 
 <BaseLayout title="成员检索" description="按完整成员 ID 检索家族档案记录。">
@@ -15,7 +12,7 @@ const indexJson = toInlineJson(memberIndex);
 
   <section class="sec search-section">
     <div class="page search-page">
-      <form class="search-console" data-search-form novalidate>
+      <form class="search-console" data-search-form data-index-url={memberIndexUrl} novalidate>
         <label class="search-label" for="member-id-input">成员 ID</label>
         <div class="search-row">
           <input
@@ -37,8 +34,6 @@ const indexJson = toInlineJson(memberIndex);
     </div>
   </section>
 
-  <script type="application/json" id="member-index-data" set:html={indexJson}></script>
-
   <script>
     type WeeklyRef = { season: string; weekLabel: string; rank: number | null } | null;
     type MonthlyRef = { year: number | null; monthLabel: string; rank: number | null } | null;
@@ -52,7 +47,7 @@ const indexJson = toInlineJson(memberIndex);
         summary: {
           statusLabel: string;
           rewardCount: number;
-          deputyTermCount: number;
+          positionTermCount: number;
           firstRecordDate: string | null;
           lastRecordDate: string | null;
         };
@@ -70,10 +65,22 @@ const indexJson = toInlineJson(memberIndex);
     const form = document.querySelector<HTMLFormElement>('[data-search-form]');
     const input = document.getElementById('member-id-input') as HTMLInputElement | null;
     const result = document.querySelector<HTMLElement>('[data-search-result]');
-    const dataNode = document.getElementById('member-index-data');
-    const index: MemberIndex = dataNode?.textContent
-      ? (JSON.parse(dataNode.textContent) as MemberIndex)
-      : { kdf: { iterations: 210000, salt: '', hash: 'SHA-256', keyLengthBits: 256 }, members: [] };
+
+    /** 与 member-index.generated.json 的 kdf 保持一致；测试会校验两者相同 */
+    const KDF = { iterations: 210000, salt: 'menghang-member-search-v1', hash: 'SHA-256', keyLengthBits: 256 };
+    const indexUrl = form?.dataset.indexUrl ?? '';
+    let indexPromise: Promise<MemberIndex> | null = null;
+
+    /** 仅在提交检索时拉取成员索引 */
+    function loadIndex(): Promise<MemberIndex> {
+      if (!indexPromise) {
+        indexPromise = fetch(indexUrl).then((response) => {
+          if (!response.ok) throw new Error('member index fetch failed');
+          return response.json() as Promise<MemberIndex>;
+        });
+      }
+      return indexPromise;
+    }
 
     function toBase64Url(bytes: Uint8Array): string {
       let binary = '';
@@ -91,12 +98,12 @@ const indexJson = toInlineJson(memberIndex);
       const bits = await crypto.subtle.deriveBits(
         {
           name: 'PBKDF2',
-          salt: encoder.encode(index.kdf.salt),
-          iterations: index.kdf.iterations,
-          hash: index.kdf.hash,
+          salt: encoder.encode(KDF.salt),
+          iterations: KDF.iterations,
+          hash: KDF.hash,
         },
         key,
-        index.kdf.keyLengthBits,
+        KDF.keyLengthBits,
       );
       return toBase64Url(new Uint8Array(bits));
     }
@@ -168,7 +175,7 @@ const indexJson = toInlineJson(memberIndex);
         stats.appendChild(item);
       };
       stat('活跃奖励', `${member.summary.rewardCount} 次`);
-      stat('任职段数', `${member.summary.deputyTermCount} 段`);
+      stat('任职段数', `${member.summary.positionTermCount} 段`);
 
       const rangeItem = el('div', 'stat');
       rangeItem.appendChild(el('dt', 'stat-label', '记录起始范围'));
@@ -245,7 +252,7 @@ const indexJson = toInlineJson(memberIndex);
       }
       showMessage('检索中…', 'pending');
       try {
-        const idKey = await computeIdKey(normalized);
+        const [index, idKey] = await Promise.all([loadIndex(), computeIdKey(normalized)]);
         const member = index.members.find((item) => item.idKey === idKey);
         if (!member) {
           showMessage('潜在成员', 'empty');
@@ -425,7 +432,7 @@ const indexJson = toInlineJson(memberIndex);
   }
 
   .search-page .member-status.is-current {
-    border-color: var(--gold-line, var(--gold));
+    border-color: var(--gold);
     background: var(--gold-soft);
     color: var(--gold-text);
   }

@@ -7,7 +7,7 @@
     "keyLengthBits": 256,
     "encoding": "base64url"
   },
-  "generatedAt": "2026-12-26T07:59:15.726Z",
+  "generatedAt": "2026-12-26T08:17:29.895Z",
   "members": [
     {
       "idKey": "hpOueE5aDvplc3nyuAmiHNv04zBUzEsE7DN3LBt_7lI",
@@ -17,7 +17,7 @@
       "summary": {
         "statusLabel": "活跃成员",
         "rewardCount": 1,
-        "deputyTermCount": 0,
+        "positionTermCount": 0,
         "firstRecordDate": "2026-12-14",
         "lastRecordDate": "2026-12-14"
       },
@@ -47,7 +47,7 @@
       "summary": {
         "statusLabel": "活跃成员",
         "rewardCount": 1,
-        "deputyTermCount": 0,
+        "positionTermCount": 0,
         "firstRecordDate": "2026-12-14",
         "lastRecordDate": "2026-12-14"
       },
@@ -77,13 +77,13 @@
       "summary": {
         "statusLabel": "在任副组长",
         "rewardCount": 2,
-        "deputyTermCount": 1,
+        "positionTermCount": 1,
         "firstRecordDate": "2026-12-07",
         "lastRecordDate": "2026-12-14"
       },
       "timeline": [
         {
-          "type": "deputy-start",
+          "type": "position-start",
           "sortDate": "2026-12-14",
           "periodLabel": "2026-12-14",
           "title": "担任副组长",
@@ -137,13 +137,13 @@
       "summary": {
         "statusLabel": "曾任副组长",
         "rewardCount": 0,
-        "deputyTermCount": 1,
+        "positionTermCount": 1,
         "firstRecordDate": "2026-05-10",
         "lastRecordDate": "2026-12-10"
       },
       "timeline": [
         {
-          "type": "deputy-end",
+          "type": "position-end",
           "sortDate": "2026-12-10",
           "periodLabel": "2026-12-10",
           "title": "卸任副组长",
@@ -158,7 +158,7 @@
           "familyMonthly": null
         },
         {
-          "type": "deputy-start",
+          "type": "position-start",
           "sortDate": "2026-05-10",
           "periodLabel": "2026-05-10",
           "title": "担任副组长",
@@ -187,7 +187,7 @@
       "summary": {
         "statusLabel": "活跃成员",
         "rewardCount": 1,
-        "deputyTermCount": 0,
+        "positionTermCount": 0,
         "firstRecordDate": "2026-12-07",
         "lastRecordDate": "2026-12-07"
       },
@@ -217,7 +217,7 @@
       "summary": {
         "statusLabel": "活跃成员",
         "rewardCount": 1,
-        "deputyTermCount": 0,
+        "positionTermCount": 0,
         "firstRecordDate": "2026-12-07",
         "lastRecordDate": "2026-12-07"
       },
@@ -247,7 +247,7 @@
       "summary": {
         "statusLabel": "活跃成员",
         "rewardCount": 2,
-        "deputyTermCount": 0,
+        "positionTermCount": 0,
         "firstRecordDate": "2026-12-07",
         "lastRecordDate": "2026-12-07"
       },
@@ -286,13 +286,13 @@
       "summary": {
         "statusLabel": "曾任副组长",
         "rewardCount": 0,
-        "deputyTermCount": 1,
+        "positionTermCount": 1,
         "firstRecordDate": "2026-04-12",
         "lastRecordDate": "2026-05-03"
       },
       "timeline": [
         {
-          "type": "deputy-end",
+          "type": "position-end",
           "sortDate": "2026-05-03",
           "periodLabel": "2026-05-03",
           "title": "卸任副组长",
@@ -312,7 +312,7 @@
           }
         },
         {
-          "type": "deputy-start",
+          "type": "position-start",
           "sortDate": "2026-04-12",
           "periodLabel": "2026-04-12",
           "title": "担任副组长",
@@ -341,13 +341,13 @@
       "summary": {
         "statusLabel": "在任副组长",
         "rewardCount": 1,
-        "deputyTermCount": 1,
+        "positionTermCount": 1,
         "firstRecordDate": "2026-04-18",
         "lastRecordDate": "2026-04-18"
       },
       "timeline": [
         {
-          "type": "deputy-start",
+          "type": "position-start",
           "sortDate": "2026-04-18",
           "periodLabel": "2026-04-18",
           "title": "担任副组长",
@@ -385,13 +385,13 @@
       "summary": {
         "statusLabel": "曾任副组长",
         "rewardCount": 0,
-        "deputyTermCount": 1,
+        "positionTermCount": 1,
         "firstRecordDate": "2026-03-29",
         "lastRecordDate": "2026-04-12"
       },
       "timeline": [
         {
-          "type": "deputy-end",
+          "type": "position-end",
           "sortDate": "2026-04-12",
           "periodLabel": "2026-04-12",
           "title": "卸任副组长",
@@ -411,7 +411,7 @@
           }
         },
         {
-          "type": "deputy-start",
+          "type": "position-start",
           "sortDate": "2026-03-29",
           "periodLabel": "2026-03-29",
           "title": "担任副组长",
@@ -440,13 +440,13 @@
       "summary": {
         "statusLabel": "曾任副组长",
         "rewardCount": 0,
-        "deputyTermCount": 1,
+        "positionTermCount": 1,
         "firstRecordDate": "2026-03-01",
         "lastRecordDate": "2026-03-29"
       },
       "timeline": [
         {
-          "type": "deputy-end",
+          "type": "position-end",
           "sortDate": "2026-03-29",
           "periodLabel": "2026-03-29",
           "title": "卸任副组长",
@@ -466,7 +466,7 @@
           }
         },
         {
-          "type": "deputy-start",
+          "type": "position-start",
           "sortDate": "2026-03-01",
           "periodLabel": "2026-03-01",
           "title": "担任副组长",
@@ -495,7 +495,7 @@
       "summary": {
         "statusLabel": "活跃成员",
         "rewardCount": 1,
-        "deputyTermCount": 0,
+        "positionTermCount": 0,
         "firstRecordDate": null,
         "lastRecordDate": null
       },
@@ -519,13 +519,13 @@
       "summary": {
         "statusLabel": "在任组长",
         "rewardCount": 0,
-        "deputyTermCount": 1,
+        "positionTermCount": 1,
         "firstRecordDate": null,
         "lastRecordDate": null
       },
       "timeline": [
         {
-          "type": "deputy-start",
+          "type": "position-start",
           "sortDate": null,
           "periodLabel": "日期待核对",
           "title": "担任组长",

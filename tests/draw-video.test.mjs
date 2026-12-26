@@ -3,37 +3,16 @@ import test from 'node:test';
 
 import {
   VIDEO_HEIGHT,
-  VIDEO_MIME_CANDIDATES,
   VIDEO_WIDTH,
   buildVideoSequence,
   computeWinnerLayout,
   createVideoRecorder,
   drawVideoDurationMs,
-  pickVideoMimeType,
   videoExtensionFor,
   videoFileName,
   videoTimeline,
   winnerCardRects,
 } from '../src/lib/draw-video.mjs';
-
-test('pickVideoMimeType：按优先级选择，MP4 优先', () => {
-  assert.equal(pickVideoMimeType(() => true), VIDEO_MIME_CANDIDATES[0]);
-  assert.equal(
-    pickVideoMimeType((mime) => mime === 'video/webm;codecs=vp9'),
-    'video/webm;codecs=vp9',
-  );
-  assert.equal(pickVideoMimeType((mime) => mime === 'video/webm'), 'video/webm');
-});
-
-test('pickVideoMimeType：全部不支持或探测抛错时返回 null', () => {
-  assert.equal(pickVideoMimeType(() => false), null);
-  assert.equal(
-    pickVideoMimeType(() => {
-      throw new Error('unsupported');
-    }),
-    null,
-  );
-});
 
 test('createVideoRecorder：构造失败时回退到下一个候选', () => {
   class FakeRecorder {

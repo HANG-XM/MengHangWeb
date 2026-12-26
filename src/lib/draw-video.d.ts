@@ -3,9 +3,6 @@ export const VIDEO_HEIGHT: number;
 export const VIDEO_FPS: number;
 export const VIDEO_MIME_CANDIDATES: string[];
 
-/** 选出当前浏览器支持的 MIME；都不支持返回 null */
-export function pickVideoMimeType(isSupported?: (mime: string) => boolean): string | null;
-
 /** 实际尝试构造 MediaRecorder：按候选顺序 try/catch，全部失败返回 null */
 export function createVideoRecorder(
   stream: MediaStream,

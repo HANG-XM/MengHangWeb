@@ -62,7 +62,7 @@ const rankRangeText = (values: number[]) =>
     </div>
   </header>
 
-  <div class="page">
+  <div class="page rankings-page">
     <section aria-labelledby="weekly-title">
       <div class="sec-head">
         <span class="sec-index">01</span>
@@ -224,12 +224,13 @@ const rankRangeText = (values: number[]) =>
   </div>
 </BaseLayout>
 
-<style>
-  .plot-block {
+<style is:global>
+  /* 本页样式统一挂在 .rankings-page 命名空间下，避免给每条排名行加 data-astro-cid 属性 */
+  .rankings-page .plot-block {
     padding-block: 14px 20px;
   }
 
-  .block-head {
+  .rankings-page .block-head {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
@@ -240,20 +241,20 @@ const rankRangeText = (values: number[]) =>
     color: var(--text);
   }
 
-  .block-head .mono {
+  .rankings-page .block-head .mono {
     font-family: var(--font-sans);
     font-size: 0.7rem;
     color: var(--text-faint);
     letter-spacing: 0.02em;
   }
 
-  .chips {
+  .rankings-page .chips {
     display: flex;
     flex-wrap: wrap;
     gap: 4px 16px;
   }
 
-  .chip {
+  .rankings-page .chip {
     border: 0;
     background: transparent;
     color: var(--text-faint);
@@ -265,16 +266,16 @@ const rankRangeText = (values: number[]) =>
     border-bottom: 1px solid transparent;
   }
 
-  .chip:hover {
+  .rankings-page .chip:hover {
     color: var(--text);
   }
 
-  .chip[aria-pressed="true"] {
+  .rankings-page .chip[aria-pressed="true"] {
     color: var(--gold-text);
     border-bottom-color: var(--gold);
   }
 
-  .filterbar {
+  .rankings-page .filterbar {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
@@ -285,34 +286,34 @@ const rankRangeText = (values: number[]) =>
     border-bottom: 1px solid var(--border-soft);
   }
 
-  .filter-count {
+  .rankings-page .filter-count {
     font-family: var(--font-sans);
     font-size: 0.7rem;
     letter-spacing: 0.02em;
     color: var(--text-faint);
   }
 
-  .rank-table {
+  .rankings-page .rank-table {
     min-width: 680px;
   }
 
-  .rank-table.is-monthly {
+  .rankings-page .rank-table.is-monthly {
     min-width: 520px;
   }
 
-  .season-main {
+  .rankings-page .season-main {
     font-size: 0.92rem;
   }
 
-  .sheet-table td .tag {
+  .rankings-page .sheet-table td .tag {
     margin-top: 2px;
   }
 
-  .reward-cell + .tag {
+  .rankings-page .reward-cell + .tag {
     margin-left: 8px;
   }
 
-  .table-footband {
+  .rankings-page .table-footband {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -322,7 +323,7 @@ const rankRangeText = (values: number[]) =>
     border-top: 1px solid var(--border);
   }
 
-  .more-btn {
+  .rankings-page .more-btn {
     display: inline-flex;
     align-items: center;
     border: 0;
@@ -335,23 +336,23 @@ const rankRangeText = (values: number[]) =>
     cursor: pointer;
   }
 
-  .more-btn::before {
+  .rankings-page .more-btn::before {
     content: "＋";
     margin-right: 6px;
     font-size: 0.78rem;
   }
 
-  .more-btn:hover {
+  .rankings-page .more-btn:hover {
     text-decoration: underline;
     text-underline-offset: 4px;
   }
 
-  section[id] {
+  .rankings-page section[id] {
     scroll-margin-top: 78px;
   }
 
   @media (max-width: 1024px) {
-    section[id] {
+    .rankings-page section[id] {
       scroll-margin-top: 72px;
     }
   }

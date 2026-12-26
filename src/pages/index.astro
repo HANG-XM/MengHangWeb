@@ -1,7 +1,7 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import TrendChart from '../components/TrendChart.astro';
-import { siteConfig } from '../data/site.config';
+import { navItems, siteConfig } from '../data/site.config';
 import { withBase } from '../lib/url';
 import {
   cardKinds,
@@ -51,6 +51,18 @@ const cardNote = cardTotalsNote;
     <div class="topline">
       <p class="topline-stamp mono">截至 {latestWeekly?.endDate ?? '—'}</p>
     </div>
+
+    <nav class="quick-nav" aria-label="快捷入口">
+      <p class="quick-nav-label">快捷入口</p>
+      <div class="quick-nav-grid">
+        {navItems.filter((item) => item.href !== '/').map((item) => (
+          <a class="quick-link" href={withBase(item.href)}>
+            <span class="quick-link-name">{item.label}</span>
+            <span class="quick-link-arrow" aria-hidden="true">→</span>
+          </a>
+        ))}
+      </div>
+    </nav>
 
     <div class="mosaic">
       <section class="tile t-hero">
@@ -238,6 +250,56 @@ const cardNote = cardTotalsNote;
     font-size: 0.7rem;
     letter-spacing: 0.04em;
     color: var(--text-faint);
+  }
+
+  .quick-nav {
+    margin-top: 18px;
+  }
+
+  .quick-nav-label {
+    margin-bottom: 8px;
+    font-size: 0.68rem;
+    letter-spacing: 0.16em;
+    color: var(--text-faint);
+  }
+
+  .quick-nav-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 1px;
+    border-block: 1px solid var(--border);
+    background: var(--border-soft);
+  }
+
+  .quick-link {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    min-height: 44px;
+    padding: 0 12px;
+    background: var(--bg);
+    color: var(--text-dim);
+    text-decoration: none;
+    font-size: 0.82rem;
+    letter-spacing: 0.04em;
+  }
+
+  .quick-link:hover,
+  .quick-link:focus-visible {
+    color: var(--gold-text);
+    background: var(--gold-soft);
+  }
+
+  .quick-link-name {
+    font-family: var(--font-serif);
+    font-size: 0.92rem;
+    white-space: nowrap;
+  }
+
+  .quick-link-arrow {
+    font-size: 0.82rem;
+    color: inherit;
   }
 
   .mosaic {

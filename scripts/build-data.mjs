@@ -744,7 +744,7 @@ function buildLeaders(sheet) {
     if (id !== null && position !== null) {
       memberFacts.push({
         id,
-        kind: 'deputy',
+        kind: 'position',
         position,
         name: name || null,
         status: status || (onDuty ? '在任' : '状态待核对'),
@@ -1167,10 +1167,15 @@ export function findWeeklyForYearWeek(weekly, year, week) {
 const monthOf = (isoDate) => (isoDate ? Number(isoDate.slice(5, 7)) : null);
 const yearOf = (isoDate) => (isoDate ? Number(isoDate.slice(0, 4)) : null);
 
-const EVENT_ORDER = { 'deputy-start': 0, 'deputy-end': 0, reward: 1 };
+const EVENT_ORDER = { 'position-start': 0, 'position-end': 0, reward: 1 };
 
-/** 职位缺少 position 的旧数据按副组长处理，保证索引结构与文案兼容 */
-const positionOf = (fact) => (fact?.position === '组长' ? '组长' : '副组长');
+/** 职位事实必须显式带合法 position，缺失或非法直接报错，不再默认按副组长处理 */
+function validatedPosition(fact) {
+  if (!LEADER_POSITIONS.includes(fact?.position)) {
+    throw new Error(`成员事实缺少合法职位：${String(fact?.position)}`);
+  }
+  return fact.position;
+}
 
 /**
  * 纯函数：按完整 ID 合并职位（组长 / 副组长）与活跃奖励，生成成员索引。
@@ -1193,11 +1198,11 @@ export function buildMemberIndex(facts, weekly, monthly, generatedAt = new Date(
     const names = [];
 
     for (const fact of list) {
-      if (fact.kind === 'deputy') {
-        const position = positionOf(fact);
+      if (fact.kind === 'position') {
+        const position = validatedPosition(fact);
         names.push({ name: fact.name ?? '', date: fact.startDate ?? null });
         events.push({
-          type: 'deputy-start',
+          type: 'position-start',
           sortDate: fact.startDate ?? null,
           periodLabel: fact.startDate ?? '日期待核对',
           title: `担任${position}`,
@@ -1208,7 +1213,7 @@ export function buildMemberIndex(facts, weekly, monthly, generatedAt = new Date(
         if (fact.endDate) {
           names.push({ name: fact.name ?? '', date: fact.endDate });
           events.push({
-            type: 'deputy-end',
+            type: 'position-end',
             sortDate: fact.endDate,
             periodLabel: fact.endDate,
             title: `卸任${position}`,
@@ -1265,25 +1270,25 @@ export function buildMemberIndex(facts, weekly, monthly, generatedAt = new Date(
     const primaryName = named[0]?.name ?? '名称待核对';
     const aliases = [...new Set(named.map((item) => item.name))].filter((name) => name !== primaryName);
 
-    const deputyFacts = list.filter((fact) => fact.kind === 'deputy');
+    const positionFacts = list.filter((fact) => fact.kind === 'position');
     // 在任职位优先；同时兼任多个职位时按「组长 / 副组长」顺序用 / 连接
     const currentPositions = [];
-    for (const fact of deputyFacts) {
-      if (!fact.isCurrent) continue;
-      const position = positionOf(fact);
-      if (!currentPositions.includes(position)) currentPositions.push(position);
+    for (const fact of positionFacts) {
+      const position = validatedPosition(fact);
+      if (!fact.isCurrent || currentPositions.includes(position)) continue;
+      currentPositions.push(position);
     }
     currentPositions.sort((a, b) => LEADER_POSITIONS.indexOf(a) - LEADER_POSITIONS.indexOf(b));
 
-    const latestPositionFact = [...deputyFacts]
+    const latestPositionFact = [...positionFacts]
       .sort((a, b) => (b.startDate ?? '').localeCompare(a.startDate ?? ''))
       .at(0);
 
     const statusLabel =
       currentPositions.length > 0
         ? `在任${currentPositions.join('/')}`
-        : deputyFacts.length > 0
-          ? `曾任${positionOf(latestPositionFact)}`
+        : positionFacts.length > 0
+          ? `曾任${validatedPosition(latestPositionFact)}`
           : '活跃成员';
 
     const dates = events.map((event) => event.sortDate).filter((value) => Boolean(value));
@@ -1297,7 +1302,7 @@ export function buildMemberIndex(facts, weekly, monthly, generatedAt = new Date(
       summary: {
         statusLabel,
         rewardCount: list.filter((fact) => fact.kind === 'reward').length,
-        deputyTermCount: deputyFacts.length,
+        positionTermCount: positionFacts.length,
         firstRecordDate: dates[0] ?? null,
         lastRecordDate: dates[dates.length - 1] ?? null,
       },

@@ -31,8 +31,23 @@ test('成员索引只含 idKey 与 idMasked，无明文字段', () => {
   }
 });
 
+test('成员索引的 KDF 参数与检索页常量一致', () => {
+  assert.equal(memberIndex.kdf.iterations, 210000);
+  assert.equal(memberIndex.kdf.salt, 'menghang-member-search-v1');
+  assert.equal(memberIndex.kdf.hash, 'SHA-256');
+  assert.equal(memberIndex.kdf.keyLengthBits, 256);
+});
+
+test('成员索引 summary 使用 positionTermCount，且不再出现 deputy 命名', () => {
+  for (const member of memberIndex.members) {
+    assert.equal(typeof member.summary.positionTermCount, 'number');
+    assert.equal('deputyTermCount' in member.summary, false);
+  }
+  assert.equal(memberRaw.includes('deputy'), false, '成员索引仍含 deputy 命名');
+});
+
 test('成员索引的时间线只包含三类事件且按日期倒序', () => {
-  const allowed = new Set(['deputy-start', 'deputy-end', 'reward']);
+  const allowed = new Set(['position-start', 'position-end', 'reward']);
   for (const member of memberIndex.members) {
     let previous = null;
     for (const event of member.timeline) {

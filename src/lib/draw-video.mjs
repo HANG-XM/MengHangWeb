@@ -17,29 +17,6 @@ export const VIDEO_MIME_CANDIDATES = [
   'video/webm',
 ];
 
-/** 选出当前浏览器支持的 MIME；都不支持返回 null */
-export function pickVideoMimeType(isSupported) {
-  const check =
-    typeof isSupported === 'function'
-      ? isSupported
-      : (mime) => {
-          const recorder = globalThis.MediaRecorder;
-          return Boolean(
-            recorder &&
-              typeof recorder.isTypeSupported === 'function' &&
-              recorder.isTypeSupported(mime),
-          );
-        };
-  for (const mime of VIDEO_MIME_CANDIDATES) {
-    try {
-      if (check(mime)) return mime;
-    } catch {
-      /* 单个格式探测失败不影响其它候选 */
-    }
-  }
-  return null;
-}
-
 /**
  * 按候选顺序实际尝试构造 MediaRecorder：先查 isTypeSupported，再 try/catch 构造，失败换下一个。
  * 返回 { recorder, mime }，全部失败返回 null。
