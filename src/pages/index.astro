@@ -1,11 +1,9 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import TrendChart from '../components/TrendChart.astro';
-import { navItems, siteConfig } from '../data/site.config';
+import { siteConfig } from '../data/site.config';
 import { withBase } from '../lib/url';
 import {
-  cardKinds,
-  cardTotalsNote,
   currentLeaders,
   latestMonthly,
   latestRewardGroup,
@@ -40,7 +38,6 @@ const sparkBars = spark.map((item, index) => ({
   isLast: index === spark.length - 1,
 }));
 
-const cardNote = cardTotalsNote;
 ---
 
 <BaseLayout
@@ -51,18 +48,6 @@ const cardNote = cardTotalsNote;
     <div class="topline">
       <p class="topline-stamp mono">截至 {latestWeekly?.endDate ?? '—'}</p>
     </div>
-
-    <nav class="quick-nav" aria-label="快捷入口">
-      <p class="quick-nav-label">快捷入口</p>
-      <div class="quick-nav-grid">
-        {navItems.filter((item) => item.href !== '/').map((item) => (
-          <a class="quick-link" href={withBase(item.href)}>
-            <span class="quick-link-name">{item.label}</span>
-            <span class="quick-link-arrow" aria-hidden="true">→</span>
-          </a>
-        ))}
-      </div>
-    </nav>
 
     <div class="mosaic">
       <section class="tile t-hero">
@@ -201,35 +186,32 @@ const cardNote = cardTotalsNote;
         />
       </section>
 
-      <section class="tile t-cards">
+      <section class="tile t-tools" aria-label="功能入口">
         <div class="tile-head">
-          <span class="tile-label">道具卡总计</span>
-          <a class="link-arrow" href={withBase('/cards')}>逐级 →</a>
+          <span class="tile-label">功能</span>
         </div>
-        <table class="mini-table">
-          <caption class="sr-only">三种道具卡的升级消耗总计</caption>
-          <thead>
-            <tr>
-              <th scope="col">卡种</th>
-              <th scope="col">碎片</th>
-              <th scope="col">万能</th>
-              <th scope="col">金币</th>
-            </tr>
-          </thead>
-          <tbody>
-            {
-              cardKinds.map((kind) => (
-                <tr>
-                  <th scope="row">{kind.name}</th>
-                  <td class="mono">{num(kind.totals.shards)}</td>
-                  <td class="mono">{num(kind.totals.universalShards)}</td>
-                  <td class="mono">{num(kind.totals.coins)}</td>
-                </tr>
-              ))
-            }
-          </tbody>
-        </table>
-        <p class="tile-foot">{cardNote}</p>
+        <div class="tools-grid">
+          <a class="tool-block" href={withBase('/search')}>
+            <span class="tool-index mono" aria-hidden="true">01</span>
+            <span class="tool-name">成员检索</span>
+            <span class="tool-arrow" aria-hidden="true">→</span>
+          </a>
+          <a class="tool-block" href={withBase('/draw')}>
+            <span class="tool-index mono" aria-hidden="true">02</span>
+            <span class="tool-name">自定义抽奖</span>
+            <span class="tool-arrow" aria-hidden="true">→</span>
+          </a>
+          <a class="tool-block" href={withBase('/cards')}>
+            <span class="tool-index mono" aria-hidden="true">03</span>
+            <span class="tool-name">卡牌升级</span>
+            <span class="tool-arrow" aria-hidden="true">→</span>
+          </a>
+          <a class="tool-block" href={withBase('/wheel')}>
+            <span class="tool-index mono" aria-hidden="true">04</span>
+            <span class="tool-name">大转盘</span>
+            <span class="tool-arrow" aria-hidden="true">→</span>
+          </a>
+        </div>
       </section>
     </div>
   </div>
@@ -250,56 +232,6 @@ const cardNote = cardTotalsNote;
     font-size: 0.7rem;
     letter-spacing: 0.04em;
     color: var(--text-faint);
-  }
-
-  .quick-nav {
-    margin-top: 18px;
-  }
-
-  .quick-nav-label {
-    margin-bottom: 8px;
-    font-size: 0.68rem;
-    letter-spacing: 0.16em;
-    color: var(--text-faint);
-  }
-
-  .quick-nav-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-    gap: 1px;
-    border-block: 1px solid var(--border);
-    background: var(--border-soft);
-  }
-
-  .quick-link {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    min-height: 44px;
-    padding: 0 12px;
-    background: var(--bg);
-    color: var(--text-dim);
-    text-decoration: none;
-    font-size: 0.82rem;
-    letter-spacing: 0.04em;
-  }
-
-  .quick-link:hover,
-  .quick-link:focus-visible {
-    color: var(--gold-text);
-    background: var(--gold-soft);
-  }
-
-  .quick-link-name {
-    font-family: var(--font-serif);
-    font-size: 0.92rem;
-    white-space: nowrap;
-  }
-
-  .quick-link-arrow {
-    font-size: 0.82rem;
-    color: inherit;
   }
 
   .mosaic {
@@ -338,9 +270,59 @@ const cardNote = cardTotalsNote;
     grid-row: span 2;
   }
 
-  .t-cards {
+  .t-tools {
     grid-column: span 4;
     grid-row: span 2;
+  }
+
+  .tools-grid {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1px;
+    margin-top: 12px;
+    background: var(--border);
+    border: 1px solid var(--border);
+  }
+
+  .tool-block {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    padding: 14px 14px 12px;
+    background: var(--bg);
+    color: var(--text);
+    text-decoration: none;
+  }
+
+  .tool-block:hover,
+  .tool-block:focus-visible {
+    background: var(--gold-soft);
+    color: var(--gold-text);
+  }
+
+  .tool-index {
+    font-size: 0.62rem;
+    letter-spacing: 0.14em;
+    color: var(--text-faint);
+  }
+
+  .tool-name {
+    font-family: var(--font-serif);
+    font-size: 1.02rem;
+    letter-spacing: 0.04em;
+    color: inherit;
+  }
+
+  .tool-arrow {
+    margin-top: auto;
+    font-size: 0.78rem;
+    color: var(--text-faint);
+  }
+
+  .tool-block:hover .tool-arrow,
+  .tool-block:focus-visible .tool-arrow {
+    color: var(--gold-text);
   }
 
   .wordmark {
@@ -528,52 +510,6 @@ const cardNote = cardTotalsNote;
     color: var(--text-faint);
   }
 
-  /* 卡牌迷你表 */
-  .mini-table {
-    width: 100%;
-    border-collapse: collapse;
-    margin-top: 2px;
-    font-size: 0.78rem;
-  }
-
-  .mini-table th {
-    padding: 6px 0;
-    text-align: left;
-    font-family: var(--font-sans);
-    font-size: 0.68rem;
-    font-weight: 500;
-    letter-spacing: 0.04em;
-    color: var(--text-dim);
-    border-bottom: 1px solid var(--border);
-    white-space: nowrap;
-  }
-
-  .mini-table th:not(:first-child),
-  .mini-table td {
-    text-align: right;
-    padding-left: 8px;
-  }
-
-  .mini-table tbody th {
-    padding: 9px 0;
-    font-family: var(--font-sans);
-    font-size: 0.82rem;
-    letter-spacing: 0.08em;
-    color: var(--text);
-    border-bottom: 1px solid var(--border-soft);
-  }
-
-  .mini-table td {
-    padding: 9px 0;
-    border-bottom: 1px solid var(--border-soft);
-    font-size: 0.8rem;
-  }
-
-  .mini-table tbody tr:last-child th,
-  .mini-table tbody tr:last-child td {
-    border-bottom: 0;
-  }
-
   @media (max-width: 1100px) {
     .mosaic {
       grid-template-columns: repeat(6, minmax(0, 1fr));
@@ -582,7 +518,7 @@ const cardNote = cardTotalsNote;
     .t-hero,
     .t-latest,
     .t-trend,
-    .t-cards {
+    .t-tools {
       grid-column: span 6;
       grid-row: span 1;
     }
