@@ -114,7 +114,6 @@ const rankRangeText = (values: number[]) =>
 
       <div class="table-scroll">
         <table class="sheet-table rank-table">
-          <caption>周排名 · 按结束日期倒序，名次数值越小越靠前</caption>
           <thead>
             <tr>
               <th scope="col">赛季 / 年份</th>
@@ -200,7 +199,7 @@ const rankRangeText = (values: number[]) =>
           <tbody>
             {
               monthly.map((item, index) => (
-                <tr class:list={[{ 'is-latest': index === 0 }]}>
+                <tr data-page-row hidden={index >= PAGE_SIZE} class:list={[{ 'is-latest': index === 0 }]}>
                   <td class="mono">
                     {item.year ?? '待核对'}
                     {index === 0 && <span class="tag tag-latest">最新</span>}
@@ -219,6 +218,11 @@ const rankRangeText = (values: number[]) =>
             }
           </tbody>
         </table>
+      </div>
+
+      <div class="table-footband">
+        <p class="filter-count" data-count>共 {monthly.length} 条记录 · 已显示 {Math.min(PAGE_SIZE, monthly.length)} 条</p>
+        <button type="button" class="more-btn" data-more>显示更多记录</button>
       </div>
     </section>
   </div>
@@ -406,6 +410,44 @@ const rankRangeText = (values: number[]) =>
         render();
       });
     });
+
+    moreButton?.addEventListener('click', () => {
+      visibleCount += PAGE_SIZE;
+      render();
+    });
+
+    render();
+  }
+
+  const monthlyPanel = document.getElementById('monthly-title')?.closest('section');
+
+  if (monthlyPanel) {
+    const rows = Array.from(monthlyPanel.querySelectorAll<HTMLTableRowElement>('[data-page-row]'));
+    const moreButton = monthlyPanel.querySelector<HTMLButtonElement>('[data-more]');
+    const countLabel = monthlyPanel.querySelector<HTMLElement>('[data-count]');
+
+    let visibleCount = PAGE_SIZE;
+
+    const render = () => {
+      let shown = 0;
+      rows.forEach((row) => {
+        if (shown < visibleCount) {
+          row.hidden = false;
+          shown += 1;
+        } else {
+          row.hidden = true;
+        }
+      });
+      const remaining = rows.length - shown;
+      if (moreButton) {
+        moreButton.hidden = remaining <= 0;
+        moreButton.textContent =
+          remaining > 0 ? `显示更多记录（剩余 ${remaining} 条）` : '已显示全部记录';
+      }
+      if (countLabel) {
+        countLabel.textContent = `共 ${rows.length} 条记录 · 已显示 ${shown} 条`;
+      }
+    };
 
     moreButton?.addEventListener('click', () => {
       visibleCount += PAGE_SIZE;

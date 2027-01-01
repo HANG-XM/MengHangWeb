@@ -15,12 +15,15 @@ export const WHEEL_CONFIG = {
   tenCost: 3000,
 };
 
-/** 每日福利：1 次免费单抽 + 1 次 150 点券优惠单抽，仅用于计算工具的理论花费 */
+/** 每日福利：每天 1 次免费单抽 + 1 次 150 点券优惠单抽，仅用于计算工具的理论花费 */
 export const DAILY_BENEFITS = {
   freeDraws: 1,
   discountDraws: 1,
   discountCost: 150,
 };
+
+/** 活动持续天数上限：免费/优惠次数按「天数 × 每日福利」计入，最多 7 天 */
+export const BENEFIT_MAX_DAYS = 7;
 
 const round2 = (value) => Math.round(value * 100) / 100;
 
@@ -129,45 +132,52 @@ export function creditPoints(wallet, amount) {
 /* -------------------------------- 幸运币计算 ------------------------------- */
 
 /**
- * 计算 N 抽的理论点券花费：先扣每日免费（0 点券）与优惠（150 点券），
- * 剩余抽数按单抽价 300 计算。仅用于计算工具，不影响模拟区的真实扣减。
+ * 计算 N 抽的理论点券花费。includeBenefit 为 true 时，先扣「天数 × 每日免费（0 点券）」
+ * 与「天数 × 每日优惠（150 点券）」，剩余抽数按单抽价 300 计算；为 false 时全部按单抽价计。
+ * days 会被 clamp 到 [0, BENEFIT_MAX_DAYS]。仅用于计算工具，不影响模拟区的真实扣减。
  */
-export function costForDraws(draws) {
+export function costForDraws(draws, includeBenefit = true, days = 1) {
   const n = Math.max(0, Math.floor(Number(draws) || 0));
-  const free = Math.min(n, DAILY_BENEFITS.freeDraws);
+  if (!includeBenefit) return n * WHEEL_CONFIG.singleCost;
+  const d = Math.max(0, Math.min(BENEFIT_MAX_DAYS, Math.floor(Number(days) || 0)));
+  const free = Math.min(n, DAILY_BENEFITS.freeDraws * d);
   const afterFree = n - free;
-  const discounted = Math.min(afterFree, DAILY_BENEFITS.discountDraws);
+  const discounted = Math.min(afterFree, DAILY_BENEFITS.discountDraws * d);
   const regular = afterFree - discounted;
   return discounted * DAILY_BENEFITS.discountCost + regular * WHEEL_CONFIG.singleCost;
 }
 
 /** A. 按抽数计算 */
-export function calcByDraws(draws, expectedPerDraw, hitPercent) {
+export function calcByDraws(draws, expectedPerDraw, hitPercent, includeBenefit = true, days = 1) {
   const n = Math.max(0, Math.floor(Number(draws) || 0));
   const p = Math.min(1, Math.max(0, hitPercent / 100));
   const missRatio = p >= 1 ? 0 : Math.exp(n * Math.log1p(-p));
   return {
-    cost: costForDraws(n),
+    cost: costForDraws(n, includeBenefit, days),
     expectedCoins: round2(n * expectedPerDraw),
     atLeastOncePct: round2((1 - missRatio) * 100),
   };
 }
 
 /** B. 按目标幸运币反推（期望抽数可能为小数，花费按向上取整的实际抽数计） */
-export function calcByTarget(target, expectedPerDraw) {
+export function calcByTarget(target, expectedPerDraw, includeBenefit = true, days = 1) {
   const draws = expectedPerDraw > 0 ? target / expectedPerDraw : 0;
   return {
     draws: round2(draws),
-    cost: costForDraws(Math.ceil(draws)),
+    cost: costForDraws(Math.ceil(draws), includeBenefit, days),
   };
 }
 
-/** C. 按预算计算：优先消耗每日免费与优惠，再按单抽价折算 */
-export function calcByBudget(budget, expectedPerDraw) {
+/** C. 按预算计算：includeBenefit 时优先消耗「天数 × 免费」与「天数 × 优惠」，再按单抽价折算 */
+export function calcByBudget(budget, expectedPerDraw, includeBenefit = true, days = 1) {
   const safe = Math.max(0, Number(budget) || 0);
-  let draws = DAILY_BENEFITS.freeDraws;
+  const d = includeBenefit
+    ? Math.max(0, Math.min(BENEFIT_MAX_DAYS, Math.floor(Number(days) || 0)))
+    : 0;
+  let draws = DAILY_BENEFITS.freeDraws * d;
   let remaining = safe;
-  const discounted = remaining >= DAILY_BENEFITS.discountCost ? DAILY_BENEFITS.discountDraws : 0;
+  const discountCapacity = DAILY_BENEFITS.discountDraws * d;
+  const discounted = Math.min(discountCapacity, Math.floor(remaining / DAILY_BENEFITS.discountCost));
   draws += discounted;
   remaining -= discounted * DAILY_BENEFITS.discountCost;
   const regular = Math.floor(remaining / WHEEL_CONFIG.singleCost);

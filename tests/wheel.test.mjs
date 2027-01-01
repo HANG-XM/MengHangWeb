@@ -219,3 +219,37 @@ test('非法输入不产生 Infinity / NaN', () => {
   // 负预算按 0 处理，仍可获得 1 次每日免费抽
   assert.equal(calcByBudget(-100, 12.65).draws, 1);
 });
+
+test('关闭每日福利：全部按单抽 300 计费', () => {
+  assert.equal(costForDraws(10, false), 3000);
+  assert.equal(costForDraws(0, false), 0);
+  assert.equal(calcByDraws(10, 12.65, 27.5, false).cost, 3000);
+  assert.equal(calcByTarget(1265, 12.65, false).cost, 30000); // 100 抽 × 300
+  const budget = calcByBudget(30000, 12.65, false);
+  assert.equal(budget.draws, 100);
+  assert.equal(budget.remainder, 0);
+  assert.equal(budget.expectedCoins, 1265);
+});
+
+test('每日福利随天数放大：7 天 = 7 次免费 + 7 次优惠', () => {
+  assert.equal(costForDraws(5, true, 7), 0); // 全部免费
+  assert.equal(costForDraws(10, true, 7), 450); // 7 免费 + 3 优惠
+  assert.equal(costForDraws(14, true, 7), 1050); // 7 免费 + 7 优惠
+  assert.equal(costForDraws(20, true, 7), 2850); // 7 免费 + 7 优惠 + 6 常规
+  assert.equal(costForDraws(10, true, 1), 2550); // 默认单日口径不变
+});
+
+test('天数越界 clamp 到 [0, 7]', () => {
+  assert.equal(costForDraws(20, true, 99), 2850); // 超过 7 按 7 计
+  assert.equal(costForDraws(20, true, -3), 6000); // 负数天数 = 无福利
+  assert.equal(costForDraws(20, true, 0), 6000);
+});
+
+test('预算按天数折算：优惠次数受预算与天数双重限制', () => {
+  // 7 天：预算 450 = 7 免费 + 3 优惠 = 10 抽，余 0
+  assert.equal(calcByBudget(450, 12.65, true, 7).draws, 10);
+  assert.equal(calcByBudget(450, 12.65, true, 7).remainder, 0);
+  // 预算 100：仅 7 次免费，余 100
+  assert.equal(calcByBudget(100, 12.65, true, 7).draws, 7);
+  assert.equal(calcByBudget(100, 12.65, true, 7).remainder, 100);
+});

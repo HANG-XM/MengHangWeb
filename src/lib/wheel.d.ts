@@ -40,16 +40,29 @@ export function spendPoints(wallet: WheelWallet, cost: number): { wallet: WheelW
 /** 中奖入账：余额完整累加、spent 不变；金额非法时返回原值副本 */
 export function creditPoints(wallet: WheelWallet, amount: number): WheelWallet;
 
+export const DAILY_BENEFITS: {
+  readonly freeDraws: number;
+  readonly discountDraws: number;
+  readonly discountCost: number;
+};
+export const BENEFIT_MAX_DAYS: number;
+export function costForDraws(draws: number, includeBenefit?: boolean, days?: number): number;
 export function calcByDraws(
   draws: number,
   expectedPerDraw: number,
   hitPercent: number,
+  includeBenefit?: boolean,
+  days?: number,
 ): { cost: number; expectedCoins: number; atLeastOncePct: number };
 export function calcByTarget(
   target: number,
   expectedPerDraw: number,
+  includeBenefit?: boolean,
+  days?: number,
 ): { draws: number; cost: number };
 export function calcByBudget(
   budget: number,
   expectedPerDraw: number,
+  includeBenefit?: boolean,
+  days?: number,
 ): { draws: number; remainder: number; expectedCoins: number };

@@ -85,7 +85,6 @@ const hitText = wheel.luckyCoinHitPercent.toFixed(2);
       <div class="sec-head">
         <span class="sec-index">02</span>
         <h2 class="sec-title" id="calc-title">幸运币计算工具</h2>
-        <span class="sec-note">每日 1 次免费 + 1 次 150 点券优惠 · 基于期望值</span>
       </div>
 
       <div class="calc">
@@ -93,6 +92,18 @@ const hitText = wheel.luckyCoinHitPercent.toFixed(2);
           <button class="calc-tab" type="button" role="tab" id="tab-draws" aria-controls="panel-draws" aria-selected="true" data-mode="draws">按抽数</button>
           <button class="calc-tab" type="button" role="tab" id="tab-target" aria-controls="panel-target" aria-selected="false" tabindex="-1" data-mode="target">按目标幸运币</button>
           <button class="calc-tab" type="button" role="tab" id="tab-budget" aria-controls="panel-budget" aria-selected="false" tabindex="-1" data-mode="budget">按预算</button>
+        </div>
+
+        <div class="calc-options">
+          <label class="calc-switch">
+            <input type="checkbox" data-benefit-toggle checked />
+            <span class="calc-switch-track" aria-hidden="true"></span>
+            <span>计入每日福利</span>
+          </label>
+          <label class="calc-days">
+            <span>天数</span>
+            <input class="calc-input mono" type="number" min="1" max="7" step="1" value="7" data-benefit-days inputmode="numeric" />
+          </label>
         </div>
 
         <div class="calc-panel" id="panel-draws" role="tabpanel" aria-labelledby="tab-draws">
@@ -114,7 +125,7 @@ const hitText = wheel.luckyCoinHitPercent.toFixed(2);
           <dl class="calc-out" data-out="budget" aria-live="polite"></dl>
         </div>
 
-        <p class="side-note">已计入每日 1 次免费 + 1 次 150 点券优惠，超出部分每抽 300 点券。</p>
+        <p class="side-note" data-benefit-note>已计入每日 7 次免费 + 7 次 150 点券优惠，超出部分每抽 300 点券。</p>
       </div>
     </div>
   </section>
@@ -124,14 +135,13 @@ const hitText = wheel.luckyCoinHitPercent.toFixed(2);
       <div class="sec-head">
         <span class="sec-index">03</span>
         <h2 class="sec-title" id="sim-title">大转盘模拟</h2>
-        <span class="sec-note">扇区等分 · 按概率权重抽取</span>
       </div>
 
       <div class="wheel-grid wheel-page">
         <div class="wheel-col">
           <div class="wheel-stage">
             <span class="wheel-pointer" aria-hidden="true"></span>
-            <svg class="wheel-svg" viewBox={`0 0 ${SIZE} ${SIZE}`} role="img" aria-label={`大转盘：${wheel.items.length} 个奖品，扇区等分展示，实际结果按概率权重抽取`}>
+            <svg class="wheel-svg" viewBox={`0 0 ${SIZE} ${SIZE}`} role="img" aria-label={`大转盘：${wheel.items.length} 个奖品`}>
               <circle cx={CENTER} cy={CENTER} r={RADIUS + 6} class="wheel-ring"></circle>
               <g id="wheel-rotor">
                 {
@@ -212,7 +222,6 @@ const hitText = wheel.luckyCoinHitPercent.toFixed(2);
       </div>
 
       <table class="sheet-table odds-table">
-        <caption>大转盘概率：扇区等分仅作展示，实际结果按概率权重抽取</caption>
         <thead>
           <tr>
             <th scope="col">奖品</th>
@@ -249,6 +258,7 @@ const hitText = wheel.luckyCoinHitPercent.toFixed(2);
 
   <script>
     import {
+      BENEFIT_MAX_DAYS,
       WHEEL_CONFIG,
       calcByBudget,
       calcByDraws,
@@ -584,9 +594,24 @@ const hitText = wheel.luckyCoinHitPercent.toFixed(2);
     const budgetInput = document.getElementById('calc-budget') as HTMLInputElement | null;
 
     function updateCalculator() {
+      const includeBenefit =
+        document.querySelector<HTMLInputElement>('[data-benefit-toggle]')?.checked !== false;
+      const daysRaw = Math.floor(
+        Number(document.querySelector<HTMLInputElement>('[data-benefit-days]')?.value) || 1,
+      );
+      const days = Math.max(1, Math.min(BENEFIT_MAX_DAYS, daysRaw));
+      const note = document.querySelector<HTMLElement>('[data-benefit-note]');
+      if (note) {
+        note.textContent = includeBenefit
+          ? `已计入每日 ${days} 次免费 + ${days} 次 150 点券优惠，超出部分每抽 300 点券。`
+          : '未计入每日福利，每抽 300 点券。';
+      }
+      const daysControl = document.querySelector<HTMLInputElement>('[data-benefit-days]');
+      if (daysControl) daysControl.disabled = !includeBenefit;
+
       const draws = Math.floor(Number(drawsInput?.value ?? 0));
       if (Number.isFinite(draws) && draws > 0) {
-        const result = calcByDraws(draws, expected, hitPercent);
+        const result = calcByDraws(draws, expected, hitPercent, includeBenefit, days);
         renderPairs(out('draws'), [
           ['预计花费点券', formatPoints(result.cost)],
           ['期望获得幸运币', result.expectedCoins.toFixed(2)],
@@ -598,7 +623,7 @@ const hitText = wheel.luckyCoinHitPercent.toFixed(2);
 
       const target = Math.floor(Number(targetInput?.value ?? 0));
       if (Number.isFinite(target) && target > 0) {
-        const result = calcByTarget(target, expected);
+        const result = calcByTarget(target, expected, includeBenefit, days);
         renderPairs(out('target'), [
           ['期望需要抽数', result.draws.toFixed(2)],
           ['期望花费点券', `约 ${formatPoints(result.cost)}`],
@@ -609,7 +634,7 @@ const hitText = wheel.luckyCoinHitPercent.toFixed(2);
 
       const budget = Math.floor(Number(budgetInput?.value ?? 0));
       if (Number.isFinite(budget) && budget >= 0) {
-        const result = calcByBudget(budget, expected);
+        const result = calcByBudget(budget, expected, includeBenefit, days);
         renderPairs(out('budget'), [
           ['最多可抽次数', formatNumber(result.draws)],
           ['剩余点券', formatPoints(result.remainder)],
@@ -621,6 +646,17 @@ const hitText = wheel.luckyCoinHitPercent.toFixed(2);
     }
 
     [drawsInput, targetInput, budgetInput].forEach((input) => input?.addEventListener('input', updateCalculator));
+
+    const benefitToggle = document.querySelector<HTMLInputElement>('[data-benefit-toggle]');
+    const daysInput = document.querySelector<HTMLInputElement>('[data-benefit-days]');
+    benefitToggle?.addEventListener('change', updateCalculator);
+    daysInput?.addEventListener('input', updateCalculator);
+    daysInput?.addEventListener('change', () => {
+      const clamped = Math.max(1, Math.min(BENEFIT_MAX_DAYS, Math.floor(Number(daysInput.value) || 1)));
+      daysInput.value = String(clamped);
+      updateCalculator();
+    });
+
     updateCalculator();
 
     const tabs = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-mode]'));
@@ -946,6 +982,87 @@ const hitText = wheel.luckyCoinHitPercent.toFixed(2);
     flex-wrap: wrap;
     gap: 8px 18px;
     border-bottom: 1px solid var(--border);
+  }
+
+  .calc-options {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 20px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .calc-switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.78rem;
+    color: var(--text-dim);
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .calc-switch input {
+    position: absolute;
+    opacity: 0;
+    width: 0;
+    height: 0;
+  }
+
+  .calc-switch-track {
+    position: relative;
+    width: 34px;
+    height: 18px;
+    border: 1px solid var(--border-strong);
+    border-radius: 999px;
+    background: var(--surface);
+    transition: background 0.15s ease, border-color 0.15s ease;
+  }
+
+  .calc-switch-track::after {
+    content: '';
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--text-faint);
+    transition: transform 0.15s ease, background 0.15s ease;
+  }
+
+  .calc-switch input:checked + .calc-switch-track {
+    border-color: var(--gold);
+    background: var(--gold-soft);
+  }
+
+  .calc-switch input:checked + .calc-switch-track::after {
+    transform: translateX(16px);
+    background: var(--gold-text);
+  }
+
+  .calc-switch input:focus-visible + .calc-switch-track {
+    outline: 1px solid var(--gold);
+    outline-offset: 2px;
+  }
+
+  .calc-days {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.78rem;
+    color: var(--text-dim);
+  }
+
+  .calc-days .calc-input {
+    width: 72px;
+    height: 32px;
+  }
+
+  .calc-days input:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
   }
 
   .calc-tab {
