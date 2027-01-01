@@ -67,12 +67,25 @@ const hitText = wheel.luckyCoinHitPercent.toFixed(2);
     </div>
   </header>
 
+  <section class="sec" aria-labelledby="cal-title">
+    <div class="page wheel-cal">
+      <div class="sec-head">
+        <span class="sec-index">01</span>
+        <h2 class="sec-title" id="cal-title">大转盘日历</h2>
+        <span class="sec-note">每个活动持续 7 天 · 节日当天为第 1 天</span>
+      </div>
+      <p class="cal-next" data-cal-next></p>
+      <div class="cal-timeline" data-cal-timeline aria-hidden="true"></div>
+      <ol class="cal-events" data-cal-events></ol>
+    </div>
+  </section>
+
   <section class="sec" aria-labelledby="calc-title">
     <div class="page wheel-page">
       <div class="sec-head">
-        <span class="sec-index">01</span>
+        <span class="sec-index">02</span>
         <h2 class="sec-title" id="calc-title">幸运币计算工具</h2>
-        <span class="sec-note">每抽 300 点券 · 基于期望值</span>
+        <span class="sec-note">每日 1 次免费 + 1 次 150 点券优惠 · 基于期望值</span>
       </div>
 
       <div class="calc">
@@ -101,7 +114,7 @@ const hitText = wheel.luckyCoinHitPercent.toFixed(2);
           <dl class="calc-out" data-out="budget" aria-live="polite"></dl>
         </div>
 
-        <p class="side-note">每次 300 点券，不含每日免费与 150 点券优惠。</p>
+        <p class="side-note">已计入每日 1 次免费 + 1 次 150 点券优惠，超出部分每抽 300 点券。</p>
       </div>
     </div>
   </section>
@@ -109,7 +122,7 @@ const hitText = wheel.luckyCoinHitPercent.toFixed(2);
   <section class="sec wheel-main" aria-labelledby="sim-title">
     <div class="page">
       <div class="sec-head">
-        <span class="sec-index">02</span>
+        <span class="sec-index">03</span>
         <h2 class="sec-title" id="sim-title">大转盘模拟</h2>
         <span class="sec-note">扇区等分 · 按概率权重抽取</span>
       </div>
@@ -174,6 +187,11 @@ const hitText = wheel.luckyCoinHitPercent.toFixed(2);
           <div class="record-block">
             <p class="side-label">本次模拟记录</p>
             <p class="record-status" data-status aria-live="polite">尚未抽奖</p>
+            <p class="lucky-summary" data-lucky-summary hidden>
+              累计幸运币 <span class="mono" data-lucky-sum>0</span>
+              <span class="lucky-sep">·</span>
+              共 <span class="mono" data-lucky-hits>0</span> 次
+            </p>
             <ol class="record-list" data-records>
               <li class="side-note">暂无记录</li>
             </ol>
@@ -188,7 +206,7 @@ const hitText = wheel.luckyCoinHitPercent.toFixed(2);
   <section class="sec" aria-labelledby="odds-title">
     <div class="page">
       <div class="sec-head">
-        <span class="sec-index">03</span>
+        <span class="sec-index">04</span>
         <h2 class="sec-title" id="odds-title">大转盘概率</h2>
         <span class="sec-note">共 {wheel.items.length} 项</span>
       </div>
@@ -286,7 +304,7 @@ const hitText = wheel.luckyCoinHitPercent.toFixed(2);
     let rotation = 0;
     let pendingTimer: number | null = null;
     let pendingResolve: ((ok: boolean) => void) | null = null;
-    const records: { time: string; name: string; points: number | null }[] = [];
+    const records: { time: string; name: string; points: number | null; luckyCoins: number | null }[] = [];
 
     const balanceNode = document.querySelector('[data-balance]');
     const claimButton = document.querySelector<HTMLButtonElement>('[data-claim]');
@@ -339,12 +357,16 @@ const hitText = wheel.luckyCoinHitPercent.toFixed(2);
       if (!recordsNode) return;
       if (records.length === 0) {
         recordsNode.replaceChildren(Object.assign(document.createElement('li'), { className: 'side-note', textContent: '暂无记录' }));
+        renderLuckySummary();
         return;
       }
       recordsNode.replaceChildren(
         ...records.map((record) => {
           const li = document.createElement('li');
-          li.className = record.points !== null ? 'record-item is-pool-prize' : 'record-item';
+          const classes = ['record-item'];
+          if (record.points !== null) classes.push('is-pool-prize');
+          if (record.luckyCoins !== null) classes.push('is-lucky-coin');
+          li.className = classes.join(' ');
           const time = document.createElement('span');
           time.className = 'mono record-time';
           time.textContent = record.time;
@@ -358,16 +380,40 @@ const hitText = wheel.luckyCoinHitPercent.toFixed(2);
             points.textContent = `+${formatPoints(record.points)}`;
             li.append(points);
           }
+          if (record.luckyCoins !== null) {
+            const lucky = document.createElement('span');
+            lucky.className = 'mono record-lucky';
+            lucky.textContent = `+${formatPoints(record.luckyCoins)} 幸运币`;
+            li.append(lucky);
+          }
           return li;
         }),
       );
+      renderLuckySummary();
     }
 
-    function pushRecord(entry: { name: string; points: number | null }) {
+    function pushRecord(entry: { name: string; points: number | null; luckyCoins?: number | null }) {
       const time = new Date().toLocaleTimeString('zh-CN', { hour12: false });
-      records.unshift({ time, name: entry.name, points: entry.points });
+      records.unshift({ time, name: entry.name, points: entry.points, luckyCoins: entry.luckyCoins ?? null });
       records.splice(50);
       renderRecords();
+    }
+
+    function renderLuckySummary() {
+      const summaryNode = document.querySelector<HTMLElement>('[data-lucky-summary]');
+      const sumNode = document.querySelector<HTMLElement>('[data-lucky-sum]');
+      const hitsNode = document.querySelector<HTMLElement>('[data-lucky-hits]');
+      let sum = 0;
+      let hits = 0;
+      for (const record of records) {
+        if (record.luckyCoins !== null) {
+          sum += record.luckyCoins;
+          hits += 1;
+        }
+      }
+      if (summaryNode) summaryNode.hidden = hits === 0;
+      if (sumNode) sumNode.textContent = formatPoints(sum);
+      if (hitsNode) hitsNode.textContent = String(hits);
     }
 
     function setStatus(text: string) {
@@ -408,10 +454,16 @@ const hitText = wheel.luckyCoinHitPercent.toFixed(2);
       await wait(duration + 100);
     }
 
+    /** 从奖品名解析幸运币数量：「幸运币×150」→ 150；非幸运币奖品返回 null */
+    function luckyCoinAmount(name: string): number | null {
+      const matched = String(name ?? '').match(/幸运币\s*[×xX*]\s*(\d+(?:\.\d+)?)/);
+      return matched ? Number(matched[1]) : null;
+    }
+
     /** 结算一次抽奖：金额按该抽开始时固定的卡池值计算，结算后随机波动/重置卡池 phase */
-    function settleDraw(index: number, poolAtDraw: number): { name: string; points: number | null } {
+    function settleDraw(index: number, poolAtDraw: number): { name: string; points: number | null; luckyCoins: number | null } {
       const name = items[index].name;
-      const entry = { name, points: prizePoints(name, poolAtDraw) };
+      const entry = { name, points: prizePoints(name, poolAtDraw), luckyCoins: luckyCoinAmount(name) };
       phase = name.startsWith('100%')
         ? Math.random() * Math.PI * 2
         : phase + (Math.random() - 0.5) * 0.12;
@@ -604,6 +656,111 @@ const hitText = wheel.luckyCoinHitPercent.toFixed(2);
         selectMode(tabs[next].dataset.mode ?? 'draws');
       });
     });
+  </script>
+
+  <script>
+    // 大转盘日历：横向全年时间轴 + 活动状态/倒计时，运行时根据今天渲染
+    const SPRING_FESTIVAL: Record<number, [number, number]> = {
+      2024: [2, 10], 2025: [1, 29], 2026: [2, 17], 2027: [2, 6],
+      2028: [1, 26], 2029: [2, 13], 2030: [2, 3], 2031: [1, 23],
+      2032: [2, 11], 2033: [1, 31], 2034: [2, 19], 2035: [2, 8],
+    };
+    const WINDOW_DAYS = 7;
+    const MS_PER_DAY = 86400000;
+
+    type Activity = { key: string; name: string; start: Date; end: Date };
+
+    const dateOnly = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    const daysBetween = (a: Date, b: Date) => Math.round((b.getTime() - a.getTime()) / MS_PER_DAY);
+    const fmtDate = (d: Date) => `${d.getMonth() + 1}月${d.getDate()}日`;
+
+    function buildActivities(year: number): Activity[] {
+      const spring = SPRING_FESTIVAL[year];
+      const base = [
+        { key: 'newyear', name: '元旦', month: 0, day: 1 },
+        ...(spring ? [{ key: 'spring', name: '春节', month: spring[0] - 1, day: spring[1] }] : []),
+        { key: 'labor', name: '劳动节', month: 4, day: 1 },
+        { key: 'anniv', name: '周年', month: 7, day: 3 },
+        { key: 'national', name: '国庆', month: 9, day: 1 },
+      ];
+      return base.map((item) => {
+        const start = new Date(year, item.month, item.day);
+        return {
+          key: item.key,
+          name: item.name,
+          start,
+          end: new Date(year, item.month, item.day + WINDOW_DAYS - 1),
+        };
+      });
+    }
+
+    function statusOf(activity: Activity, today: Date) {
+      if (daysBetween(today, activity.start) > 0) {
+        return { kind: 'soon' as const, text: `距开始 ${daysBetween(today, activity.start)} 天` };
+      }
+      if (daysBetween(today, activity.end) < 0) {
+        return { kind: 'ended' as const, text: '已结束' };
+      }
+      return {
+        kind: 'active' as const,
+        text: `进行中 · 第 ${daysBetween(activity.start, today) + 1} / ${WINDOW_DAYS} 天`,
+      };
+    }
+
+    function renderCalendar() {
+      const today = dateOnly(new Date());
+      const year = today.getFullYear();
+      const yearStart = new Date(year, 0, 1);
+      const yearEnd = new Date(year, 11, 31);
+      const yearDays = daysBetween(yearStart, yearEnd) + 1;
+      const pct = (d: Date) => (daysBetween(yearStart, d) / yearDays) * 100;
+
+      const activities = buildActivities(year);
+      const rolling = [...activities, ...buildActivities(year + 1)].sort(
+        (a, b) => a.start.getTime() - b.start.getTime(),
+      );
+      const upcoming = rolling.find((a) => daysBetween(today, a.end) >= 0);
+
+      const nextNode = document.querySelector<HTMLElement>('[data-cal-next]');
+      if (nextNode && upcoming) {
+        const s = statusOf(upcoming, today);
+        nextNode.innerHTML = `下个活动：<span class="cal-next-name">${upcoming.name}</span>（${fmtDate(upcoming.start)}–${fmtDate(upcoming.end)}）<span class="cal-next-status is-${s.kind}">${s.text}</span>`;
+      }
+
+      const track = document.querySelector<HTMLElement>('[data-cal-timeline]');
+      if (track) {
+        const months = Array.from({ length: 12 }, (_, i) => `<span class="cal-month" style="left:${(i / 12) * 100}%">${i + 1}月</span>`).join('');
+        const segs = activities
+          .map((a) => {
+            const s = statusOf(a, today);
+            const left = Math.max(0, pct(a.start));
+            const width = Math.min(100 - left, (WINDOW_DAYS / yearDays) * 100);
+            return `<span class="cal-seg is-${s.kind}" style="left:${left.toFixed(3)}%;width:${width.toFixed(3)}%" title="${a.name} ${fmtDate(a.start)}–${fmtDate(a.end)}"></span>`;
+          })
+          .join('');
+        const todayPct = pct(today);
+        const todayMark =
+          todayPct >= 0 && todayPct <= 100
+            ? `<span class="cal-today" style="left:${todayPct.toFixed(3)}%"><span class="cal-today-dot"></span><span class="cal-today-label">今天</span></span>`
+            : '';
+        track.innerHTML = `${months}<span class="cal-track"></span>${segs}${todayMark}`;
+      }
+
+      const listNode = document.querySelector<HTMLElement>('[data-cal-events]');
+      if (listNode) {
+        listNode.replaceChildren(
+          ...activities.map((a) => {
+            const s = statusOf(a, today);
+            const li = document.createElement('li');
+            li.className = `cal-event is-${s.kind}`;
+            li.innerHTML = `<span class="cal-event-name">${a.name}</span><span class="cal-event-date mono">${fmtDate(a.start)}–${fmtDate(a.end)}</span><span class="cal-event-status is-${s.kind}">${s.text}</span>`;
+            return li;
+          }),
+        );
+      }
+    }
+
+    renderCalendar();
   </script>
 </BaseLayout>
 
@@ -930,6 +1087,39 @@ const hitText = wheel.luckyCoinHitPercent.toFixed(2);
     color: var(--gold-text);
   }
 
+  .wheel-page .record-item.is-lucky-coin {
+    padding-inline: 10px;
+    box-shadow: inset 2px 0 0 var(--primary);
+    background: var(--primary-soft);
+  }
+
+  .wheel-page .record-item.is-lucky-coin .record-lucky {
+    font-size: 0.74rem;
+    font-weight: 600;
+    color: var(--primary);
+  }
+
+  .wheel-page .lucky-summary {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    margin: 6px 0 0;
+    padding: 6px 10px;
+    font-size: 0.76rem;
+    color: var(--primary);
+    background: var(--primary-soft);
+    border-left: 2px solid var(--primary);
+  }
+
+  .wheel-page .lucky-summary .mono {
+    font-size: 0.92rem;
+    font-weight: 600;
+  }
+
+  .wheel-page .lucky-summary .lucky-sep {
+    color: var(--text-faint);
+  }
+
   .wheel-page .calc-out dt {
     font-size: 0.72rem;
     color: var(--text-faint);
@@ -939,5 +1129,136 @@ const hitText = wheel.luckyCoinHitPercent.toFixed(2);
     margin: 0;
     font-size: 0.86rem;
     color: var(--text);
+  }
+
+  /* 大转盘日历：容器在模板内，子节点由脚本动态生成，统一挂在 .wheel-cal 下 */
+  .wheel-cal .cal-next {
+    margin: 0 0 14px;
+    font-size: 0.8rem;
+    color: var(--text-dim);
+  }
+  .wheel-cal .cal-next-name {
+    margin: 0 2px;
+    color: var(--text);
+    font-weight: 600;
+  }
+  .wheel-cal .cal-next-status {
+    margin-left: 6px;
+  }
+
+  .wheel-cal .cal-timeline {
+    position: relative;
+    height: 56px;
+    margin-bottom: 16px;
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+  }
+  .wheel-cal .cal-month {
+    position: absolute;
+    top: 6px;
+    font-size: 0.62rem;
+    color: var(--text-faint);
+    transform: translateX(-50%);
+    white-space: nowrap;
+  }
+  .wheel-cal .cal-track {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    height: 1px;
+    background: var(--border);
+  }
+  .wheel-cal .cal-seg {
+    position: absolute;
+    top: 50%;
+    height: 10px;
+    margin-top: -5px;
+    border-radius: 2px;
+  }
+  .wheel-cal .cal-seg.is-active {
+    background: var(--gold);
+  }
+  .wheel-cal .cal-seg.is-soon {
+    background: var(--primary);
+  }
+  .wheel-cal .cal-seg.is-ended {
+    background: var(--border);
+    opacity: 0.7;
+  }
+  .wheel-cal .cal-today {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 1px;
+    margin-left: -0.5px;
+    background: var(--text);
+  }
+  .wheel-cal .cal-today-dot {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 8px;
+    height: 8px;
+    margin: -4px 0 0 -4px;
+    border-radius: 50%;
+    background: var(--text);
+  }
+  .wheel-cal .cal-today-label {
+    position: absolute;
+    bottom: 2px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 0.6rem;
+    color: var(--text);
+    background: var(--bg);
+    padding: 0 3px;
+    white-space: nowrap;
+  }
+
+  .wheel-cal .cal-events {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 8px 16px;
+  }
+  .wheel-cal .cal-event {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 0.8rem;
+  }
+  .wheel-cal .cal-event.is-active {
+    padding-left: 10px;
+    box-shadow: inset 2px 0 0 var(--gold);
+  }
+  .wheel-cal .cal-event-name {
+    font-weight: 600;
+    color: var(--text);
+    flex: 0 0 auto;
+  }
+  .wheel-cal .cal-event-date {
+    font-size: 0.72rem;
+    color: var(--text-faint);
+    flex: 1 1 auto;
+  }
+  .wheel-cal .cal-event-status {
+    font-size: 0.7rem;
+  }
+  .wheel-cal .cal-event-status.is-active,
+  .wheel-cal .cal-next-status.is-active {
+    color: var(--gold-text);
+  }
+  .wheel-cal .cal-event-status.is-soon,
+  .wheel-cal .cal-next-status.is-soon {
+    color: var(--primary);
+  }
+  .wheel-cal .cal-event-status.is-ended,
+  .wheel-cal .cal-next-status.is-ended {
+    color: var(--text-faint);
   }
 </style>

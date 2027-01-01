@@ -15,6 +15,13 @@ export const WHEEL_CONFIG = {
   tenCost: 3000,
 };
 
+/** 每日福利：1 次免费单抽 + 1 次 150 点券优惠单抽，仅用于计算工具的理论花费 */
+export const DAILY_BENEFITS = {
+  freeDraws: 1,
+  discountDraws: 1,
+  discountCost: 150,
+};
+
 const round2 = (value) => Math.round(value * 100) / 100;
 
 /** 模拟卡池：同一时间戳 + phase 恒定，结果始终落在 [POOL_MIN, POOL_MAX] */
@@ -121,32 +128,54 @@ export function creditPoints(wallet, amount) {
 
 /* -------------------------------- 幸运币计算 ------------------------------- */
 
+/**
+ * 计算 N 抽的理论点券花费：先扣每日免费（0 点券）与优惠（150 点券），
+ * 剩余抽数按单抽价 300 计算。仅用于计算工具，不影响模拟区的真实扣减。
+ */
+export function costForDraws(draws) {
+  const n = Math.max(0, Math.floor(Number(draws) || 0));
+  const free = Math.min(n, DAILY_BENEFITS.freeDraws);
+  const afterFree = n - free;
+  const discounted = Math.min(afterFree, DAILY_BENEFITS.discountDraws);
+  const regular = afterFree - discounted;
+  return discounted * DAILY_BENEFITS.discountCost + regular * WHEEL_CONFIG.singleCost;
+}
+
 /** A. 按抽数计算 */
 export function calcByDraws(draws, expectedPerDraw, hitPercent) {
+  const n = Math.max(0, Math.floor(Number(draws) || 0));
   const p = Math.min(1, Math.max(0, hitPercent / 100));
-  const missRatio = p >= 1 ? 0 : Math.exp(draws * Math.log1p(-p));
+  const missRatio = p >= 1 ? 0 : Math.exp(n * Math.log1p(-p));
   return {
-    cost: draws * WHEEL_CONFIG.singleCost,
-    expectedCoins: round2(draws * expectedPerDraw),
+    cost: costForDraws(n),
+    expectedCoins: round2(n * expectedPerDraw),
     atLeastOncePct: round2((1 - missRatio) * 100),
   };
 }
 
-/** B. 按目标幸运币反推 */
+/** B. 按目标幸运币反推（期望抽数可能为小数，花费按向上取整的实际抽数计） */
 export function calcByTarget(target, expectedPerDraw) {
   const draws = expectedPerDraw > 0 ? target / expectedPerDraw : 0;
   return {
     draws: round2(draws),
-    cost: Math.round(draws * WHEEL_CONFIG.singleCost),
+    cost: costForDraws(Math.ceil(draws)),
   };
 }
 
-/** C. 按预算计算 */
+/** C. 按预算计算：优先消耗每日免费与优惠，再按单抽价折算 */
 export function calcByBudget(budget, expectedPerDraw) {
-  const draws = Math.floor(Math.max(0, budget) / WHEEL_CONFIG.singleCost);
+  const safe = Math.max(0, Number(budget) || 0);
+  let draws = DAILY_BENEFITS.freeDraws;
+  let remaining = safe;
+  const discounted = remaining >= DAILY_BENEFITS.discountCost ? DAILY_BENEFITS.discountDraws : 0;
+  draws += discounted;
+  remaining -= discounted * DAILY_BENEFITS.discountCost;
+  const regular = Math.floor(remaining / WHEEL_CONFIG.singleCost);
+  draws += regular;
+  const remainder = remaining - regular * WHEEL_CONFIG.singleCost;
   return {
     draws,
-    remainder: Math.max(0, budget) % WHEEL_CONFIG.singleCost,
+    remainder,
     expectedCoins: round2(draws * expectedPerDraw),
   };
 }

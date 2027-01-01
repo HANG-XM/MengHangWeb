@@ -8,6 +8,7 @@ import {
   calcByBudget,
   calcByDraws,
   calcByTarget,
+  costForDraws,
   claimCooldownRemaining,
   claimPoints,
   createWallet,
@@ -176,28 +177,45 @@ test('钱包：非法入账金额不产生 NaN', () => {
 
 /* --------------------------------- 计算器 -------------------------------- */
 
-test('A. 按抽数：10 抽花费 3000，期望 126.5，至少一次约 95.99%', () => {
+test('A. 按抽数：10 抽花费 2550（含每日免费+优惠），期望 126.5，至少一次约 95.99%', () => {
   const result = calcByDraws(10, 12.65, 27.5);
-  assert.equal(result.cost, 3000);
+  assert.equal(result.cost, 2550);
   assert.equal(result.expectedCoins, 126.5);
   assert.equal(result.atLeastOncePct, 95.99);
 });
 
-test('B. 目标 1265 幸运币 → 约 100 抽 / 30000 点券', () => {
+test('B. 目标 1265 幸运币 → 约 100 抽 / 29550 点券（含每日免费+优惠）', () => {
   const result = calcByTarget(1265, 12.65);
   assert.equal(result.draws, 100);
-  assert.equal(result.cost, 30000);
+  assert.equal(result.cost, 29550);
 });
 
-test('C. 预算 30000 → 100 抽、余额 0、期望 1265', () => {
+test('C. 预算 30000 → 101 抽、余额 150、期望 1277.65（先扣每日免费+优惠）', () => {
   const result = calcByBudget(30000, 12.65);
-  assert.equal(result.draws, 100);
-  assert.equal(result.remainder, 0);
-  assert.equal(result.expectedCoins, 1265);
+  assert.equal(result.draws, 101);
+  assert.equal(result.remainder, 150);
+  assert.equal(result.expectedCoins, 1277.65);
+});
+
+test('每日福利花费：免费 / 优惠 / 常规分段计费', () => {
+  assert.equal(costForDraws(0), 0);
+  assert.equal(costForDraws(1), 0); // 1 次免费
+  assert.equal(costForDraws(2), 150); // 免费 + 1 次优惠
+  assert.equal(costForDraws(3), 450); // 免费 + 优惠 + 1 次常规
+  assert.equal(costForDraws(10), 2550); // 0 + 150 + 8×300
+  assert.equal(costForDraws(100), 29550); // 0 + 150 + 98×300
+});
+
+test('预算不足优惠价时仍有 1 次免费抽', () => {
+  assert.equal(calcByBudget(0, 12.65).draws, 1);
+  assert.equal(calcByBudget(0, 12.65).remainder, 0);
+  assert.equal(calcByBudget(149, 12.65).draws, 1); // 不足以优惠
+  assert.equal(calcByBudget(150, 12.65).draws, 2); // 刚好优惠
 });
 
 test('非法输入不产生 Infinity / NaN', () => {
   assert.equal(Number.isFinite(calcByDraws(0, 12.65, 27.5).atLeastOncePct), true);
   assert.equal(calcByTarget(100, 0).draws, 0);
-  assert.equal(calcByBudget(-100, 12.65).draws, 0);
+  // 负预算按 0 处理，仍可获得 1 次每日免费抽
+  assert.equal(calcByBudget(-100, 12.65).draws, 1);
 });
