@@ -7,7 +7,7 @@
     "keyLengthBits": 256,
     "encoding": "base64url"
   },
-  "generatedAt": "2026-12-29T05:45:07.968Z",
+  "generatedAt": "2027-01-01T08:12:43.922Z",
   "members": [
     {
       "idKey": "h7XXiCr0MD-RlKU2BvzWRELdMggE1AdhudZP_WjV9qM",
@@ -92,11 +92,11 @@
     {
       "idKey": "np0TMxPcibgTwDsMidCVeAdYTpAHyeB70efFwxeN3v0",
       "idMasked": "137***761",
-      "name": "碎星",
+      "name": "命石者",
       "aliases": [],
       "summary": {
         "statusLabel": "活跃成员",
-        "rewardCount": 2,
+        "rewardCount": 3,
         "positionTermCount": 0,
         "firstRecordDate": "2026-12-07",
         "lastRecordDate": "2026-12-21"
@@ -130,6 +130,15 @@
             "rank": 41,
             "reward": "2000白金币"
           },
+          "familyMonthly": null
+        },
+        {
+          "type": "reward",
+          "sortDate": null,
+          "periodLabel": "2026年 · 第53周",
+          "title": "活跃奖励",
+          "detail": "快乐水*1",
+          "familyWeekly": null,
           "familyMonthly": null
         }
       ]
@@ -171,7 +180,7 @@
       "aliases": [],
       "summary": {
         "statusLabel": "活跃成员",
-        "rewardCount": 1,
+        "rewardCount": 2,
         "positionTermCount": 0,
         "firstRecordDate": "2026-12-14",
         "lastRecordDate": "2026-12-14"
@@ -190,6 +199,15 @@
             "rank": 38,
             "reward": "2000白金币"
           },
+          "familyMonthly": null
+        },
+        {
+          "type": "reward",
+          "sortDate": null,
+          "periodLabel": "2026年 · 第53周",
+          "title": "活跃奖励",
+          "detail": "快乐水*1",
+          "familyWeekly": null,
           "familyMonthly": null
         }
       ]
@@ -220,7 +238,12 @@
             "rank": 38,
             "reward": "2000白金币"
           },
-          "familyMonthly": null
+          "familyMonthly": {
+            "year": 2026,
+            "monthLabel": "12月",
+            "rank": 24,
+            "reward": "400点券"
+          }
         },
         {
           "type": "reward",
@@ -280,7 +303,12 @@
             "rank": 41,
             "reward": "2000白金币"
           },
-          "familyMonthly": null
+          "familyMonthly": {
+            "year": 2026,
+            "monthLabel": "12月",
+            "rank": 24,
+            "reward": "400点券"
+          }
         },
         {
           "type": "position-start",
@@ -526,6 +554,54 @@
             "rank": 125,
             "reward": "200点券"
           }
+        }
+      ]
+    },
+    {
+      "idKey": "LmSbmKdq968uNVlDTkWnwonPpKcUr5GPWyVyCwta38M",
+      "idMasked": "282***324",
+      "name": "逆境也反打",
+      "aliases": [],
+      "summary": {
+        "statusLabel": "活跃成员",
+        "rewardCount": 1,
+        "positionTermCount": 0,
+        "firstRecordDate": null,
+        "lastRecordDate": null
+      },
+      "timeline": [
+        {
+          "type": "reward",
+          "sortDate": null,
+          "periodLabel": "2026年 · 第53周",
+          "title": "活跃奖励",
+          "detail": "快乐水*1",
+          "familyWeekly": null,
+          "familyMonthly": null
+        }
+      ]
+    },
+    {
+      "idKey": "2sq7jJkLylPCJf-heD-cn7jaSvUVqX_9zYwiSGqkx0w",
+      "idMasked": "162***375",
+      "name": "柊舞缇娜",
+      "aliases": [],
+      "summary": {
+        "statusLabel": "活跃成员",
+        "rewardCount": 1,
+        "positionTermCount": 0,
+        "firstRecordDate": null,
+        "lastRecordDate": null
+      },
+      "timeline": [
+        {
+          "type": "reward",
+          "sortDate": null,
+          "periodLabel": "2026年 · 第53周",
+          "title": "活跃奖励",
+          "detail": "快乐水*1",
+          "familyWeekly": null,
+          "familyMonthly": null
         }
       ]
     },

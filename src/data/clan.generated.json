@@ -1,12 +1,12 @@
 {
   "meta": {
     "sourceFile": "Clan.xlsx",
-    "generatedAt": "2026-12-29T05:45:07.968Z",
+    "generatedAt": "2027-01-01T08:12:43.922Z",
     "counts": {
       "weekly": 94,
-      "monthly": 17,
-      "rewardGroups": 3,
-      "rewardMembers": 10,
+      "monthly": 18,
+      "rewardGroups": 4,
+      "rewardMembers": 14,
       "leadersCurrent": 2,
       "leadersHistory": 6,
       "cardKinds": 3,
@@ -1632,6 +1632,18 @@
   "monthly": [
     {
       "year": 2026,
+      "month": 12,
+      "monthLabel": "12月",
+      "rank": 24,
+      "type": "月活跃度",
+      "reward": "400点券",
+      "rewardPending": false,
+      "needsReview": false,
+      "issues": [],
+      "sourceRow": 20
+    },
+    {
+      "year": 2026,
       "month": 11,
       "monthLabel": "11月",
       "rank": 26,
@@ -1837,6 +1849,43 @@
   ],
   "rewardGroups": [
     {
+      "key": "2026-53",
+      "year": 2026,
+      "week": 53,
+      "weekLabel": "53周",
+      "needsReview": false,
+      "members": [
+        {
+          "name": "脸颊有颗菟痕",
+          "idMasked": "162***823",
+          "reward": "快乐水*1",
+          "needsReview": false,
+          "sourceRow": 12
+        },
+        {
+          "name": "命石者",
+          "idMasked": "137***761",
+          "reward": "快乐水*1",
+          "needsReview": false,
+          "sourceRow": 13
+        },
+        {
+          "name": "柊舞缇娜",
+          "idMasked": "162***375",
+          "reward": "快乐水*1",
+          "needsReview": false,
+          "sourceRow": 14
+        },
+        {
+          "name": "逆境也反打",
+          "idMasked": "282***324",
+          "reward": "快乐水*1",
+          "needsReview": false,
+          "sourceRow": 15
+        }
+      ]
+    },
+    {
       "key": "2026-52",
       "year": 2026,
       "week": 52,
@@ -1844,7 +1893,7 @@
       "needsReview": false,
       "members": [
         {
-          "name": "碎星",
+          "name": "命石者",
           "idMasked": "137***761",
           "reward": "快乐水*1",
           "needsReview": false,
@@ -1925,7 +1974,7 @@
           "sourceRow": 4
         },
         {
-          "name": "碎星",
+          "name": "命石者",
           "idMasked": "137***761",
           "reward": "快乐水*1",
           "needsReview": false,
